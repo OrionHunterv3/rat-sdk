@@ -1,0 +1,77 @@
+//! A swap pool, x * y = k, with a fee of 0.3%. It does the same as `examples/amm.rt` in
+//! RattleSolana/rattlec, so that the two can be compared. It only counts: no tokens move.
+//!
+//! accounts: [pool], which this program owns: whether it's open, `x` and `y`, a u64 each.
+//! data: three u64s. 0, x, y = open. 1, in, least = swap x for y. 2, in, least = swap y for x.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod rules;
+use rat_sdk::{log, parse, refuse, same, Account, Address};
+use rules::*;
+
+const UNKNOWN: u64 = 1;
+const NOT_OURS: u64 = 2;
+const ALREADY_OPEN: u64 = 3;
+const NOT_OPEN: u64 = 4;
+const BAD_PRICE: u64 = 5;
+const ZERO: u64 = 6;
+const NO_LIQUIDITY: u64 = 7;
+const BAD_INPUT: u64 = 8;
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
+    let Ok(i) = parse::<1>(input, data) else { return refuse(BAD_INPUT) };
+    let [pool] = i.accounts;
+    match run(pool, i.data, i.program) { Ok(()) => 0, Err(e) => e }
+}
+
+#[inline(always)]
+fn run(mut pool: Account, data: &[u8], program: &Address) -> Result<(), u64> {
+    if !pool.is_writable() || data.len() != 24 { return Err(refuse(BAD_INPUT)); }
+    if !same(pool.owner(), program) { return Err(refuse(NOT_OURS)); }
+    if pool.data().len() < 24 { return Err(refuse(BAD_INPUT)); }
+    // Both have at least 24 bytes, and the runtime aligns an account's data to eight.
+    let pool = unsafe { &mut *(pool.data_mut().as_mut_ptr() as *mut [u64; 3]) };
+    let [what, a, b] = unsafe { (data.as_ptr() as *const [u64; 3]).read_unaligned() };
+
+    if what == 0 {
+        if pool[0] != 0 { return Err(refuse(ALREADY_OPEN)); }
+        if a == 0 || b == 0 { return Err(refuse(ZERO)); }
+        *pool = [1, a, b];
+        log::text("pool initialized: reserve x, reserve y");
+        log::numbers(a, b, 0, 0, 0);
+        return Ok(());
+    }
+    if pool[0] == 0 { return Err(refuse(NOT_OPEN)); }
+    match what {
+        1 => swap::<1, 2>(pool, a, b),
+        2 => swap::<2, 1>(pool, a, b),
+        _ => Err(refuse(UNKNOWN)),
+    }
+}
+
+/// Pays `amount` into the reserve at `IN` for at least `least` of the one at `OUT`.
+#[inline(always)]
+fn swap<const IN: usize, const OUT: usize>(pool: &mut [u64; 3], amount: u64, least: u64) -> Result<(), u64> {
+    if amount == 0 { return Err(refuse(ZERO)); }
+    let (reserve_in, reserve_out) = (pool[IN], pool[OUT]);
+    let out = if is_usual(reserve_in, reserve_out, amount) {
+        quick(reserve_in, reserve_out, amount)
+    } else {
+        // The pool can't hold more than 64 bits of anything.
+        if amount > u64::MAX - reserve_in { return Err(refuse(NO_LIQUIDITY)); }
+        slow(reserve_in, reserve_out, amount)
+    };
+    if out == 0 || out >= reserve_out { return Err(refuse(NO_LIQUIDITY)); }
+    if out < least {
+        log::text("slippage: would receive");
+        log::numbers(out, least, 0, 0, 0);
+        return Err(refuse(BAD_PRICE));
+    }
+    let (after, left) = (reserve_in + amount, reserve_out - out);
+    pool[IN] = after;
+    pool[OUT] = left;
+    log::text("swap: in, out, reserve in, reserve out");
+    log::numbers(amount, out, after, left, 0);
+    Ok(())
+}
