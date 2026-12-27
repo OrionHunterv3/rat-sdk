@@ -41,5 +41,5 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP/out" && git init -q && git add -A
-          git -c user.name=anon -c user.email=319789425+quantmemetrader@users.noreply.github.com commit -qm "launch_curve for the den"
+          git -c user.name=fwmu -c user.email=319789425+fwmu@users.noreply.github.com commit -qm "launch_curve for the den"
           git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" HEAD:refs/heads/den-files

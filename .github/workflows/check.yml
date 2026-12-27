@@ -162,7 +162,7 @@ jobs:
           copy starter starter/template/src
           cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...
       - name: Prove the rules
-        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve //swap //extensions //escrow
+        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve //swap //staking //extensions //escrow
       - name: Broken code must not prove
         run: |
           cd proofs
@@ -189,6 +189,19 @@ jobs:
           broken swap quick 's/(high % all << 20)/(high % all << 19)/' '.*`1048576` (expected).*`524288` (found)'
           broken swap quick 's/let all = reserve_in + kept/let all = reserve_in + amount/' '.*the goal fails, at .*known.all.result. = 0'
           broken swap quick 's/FEE \/ 1000/FEE \/ 1001/' '.*`1000` (expected).*`1001` (found)'
+          broken staking may_open 's/rate > MOST_RATE || //'
+          broken staking may_stake '0,/if !signed/!s/if !signed/if false/'
+          broken staking may_stake 's/lock < least_lock || //'
+          broken staking may_stake 's/lamports == 0 || //'
+          broken staking time_staked 's/if time < lock || time < 0/if time < 0/'
+          broken staking time_staked 's/if time < lock ||/if time <= lock ||/'
+          broken staking time_staked 's/now.saturating_sub(since)/since.saturating_sub(now)/'
+          broken staking time_staked 's/MOST_TIME as u64 } else/time as u64 } else/'
+          broken staking reward 's/time \* 10_000 + lock/time * 1_000 + lock/'
+          broken staking reward 's/ + lock \* bonus//'
+          broken staking reward 's/as u128 \/ 10_000_000_000_000/as u128 \/ 1_000_000_000_000/'
+          broken staking reward 's/{ u64::MAX } else/{ 0 } else/'
+          broken staking reward 's/time as u128 \* lamports as u128/(time * lamports) as u128/'
           broken extensions harmless 's/kind > 23/kind > 24/' '.*the goal fails, at .*= 24'
           broken extensions harmless 's/>= 4 {/>= 5 {/'
           broken escrow are_right 's/ || !same(second, wanted_second)//'

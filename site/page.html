@@ -87,6 +87,7 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <li>Our vault’s money rules never allow more than the balance out, and the balance afterwards is exact.</li>
 <li>Our launchpad’s price rules never let a trade lower the curve’s SOL times its tokens, and a sale never takes it below the SOL it started with.</li>
 <li>Our escrow’s checks never let a taker pay more or get less than they agreed to, or take an offer after its time is up.</li>
+<li>Our staking program’s time check never passes before the lock is over, and its reward math is exact and can’t overflow.</li>
 <li>Token-2022 coins are refused if any extension does more than describe the coin.</li>
 </ul>
 
