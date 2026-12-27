@@ -135,7 +135,7 @@ The same SOL vault, written with rat-sdk and with Pinocchio 0.12, built as SBPF 
 | Withdraw | 64 | 66 | 87 |
 | Program size, bytes | 1,872 | 1,896 | 2,336 |
 
-The r2 entrypoint is Pinocchio's fastest. The same tricks would work in a Pinocchio program, and this is one small program, so expect others to differ. [The website](https://fwmu.github.io/rat-sdk/) also compares Anchor, Steel, Quasar, solana-program and Rootbit. [CI](.github/workflows/check.yml) prints these numbers on each push.
+The r2 entrypoint is Pinocchio's fastest. The same tricks would work in a Pinocchio program, and this is one small program, so expect others to differ. [The website](https://ratsdk.fun/) also compares Anchor, Steel, Quasar, solana-program and Rootbit. [CI](.github/workflows/check.yml) prints these numbers on each push.
 
 ### A bigger program
 

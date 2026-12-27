@@ -29,7 +29,9 @@ jobs:
           sed -i 's/sol, left) + 1;/sol, left);/' src/lib.rt
           ! cmp -s src/lib.rt "$RUNNER_TEMP/launch_curve/src/lib.rt"
           if rat prove; then echo "it proved!"; exit 1; fi
+      # The den refuses a version that it already has, so these two run only when started by hand.
       - name: What the pull request to the den holds
+        if: github.event_name == 'workflow_dispatch'
         run: |
           git clone -q --depth 1 https://github.com/querygraph/den "$RUNNER_TEMP/den"
           cd "$RUNNER_TEMP/launch_curve" && rat publish --to ../den
@@ -37,6 +39,7 @@ jobs:
           mkdir "$RUNNER_TEMP/out" && cp --parents index/launch_curve.json pkg/launch_curve/* "$RUNNER_TEMP/out"
       # So that the pull request can be made from exactly these files.
       - name: Keep them on a branch
+        if: github.event_name == 'workflow_dispatch'
         env:
           TOKEN: ${{ github.token }}
         run: |
