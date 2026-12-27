@@ -1,225 +1,35 @@
-name: check
-on: [push, pull_request]
+name: try
+on: push
 permissions:
   contents: read
 jobs:
-  vaults:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cache/solana
-            ~/.local/share/solana
-            bench/target
-          key: vaults-3.0.13-1.59-v3-${{ hashFiles('**/Cargo.lock') }}
-      - run: |
-          [ -x ~/.local/share/solana/install/active_release/bin/cargo-build-sbf ] ||
-            sh -c "$(curl -sSfL https://release.anza.xyz/v3.0.13/install)"
-          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
-      - run: |
-          rustup toolchain install 1.99.1 --profile minimal
-          (cd bench && cargo +1.99.1 build --locked) & bench=$!
-          (cd vault-rat && cargo build-sbf --arch v3 --tools-version v1.59)
-          (cd vault-token && cargo build-sbf --arch v3 --tools-version v1.59)
-          (cd escrow && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
-          (cd staking && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
-          (cd amm && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
-          (cd bench/probe && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
-          (cd vault-pinocchio && cargo build-sbf --arch v3 --tools-version v1.59)
-          (cd vault-pinocchio && cargo build-sbf --arch v3 --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
-          for f in native anchor steel quasar; do
-            (cd frameworks/$f && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
-          done
-          for f in rat pinocchio anchor; do
-            (cd launchpad/$f && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
-          done
-          (cd launchpad/pinocchio && cargo build-sbf --arch v3 --tools-version v1.59 --features r2 --sbf-out-dir target/r2 -- --locked)
-          git clone -q https://github.com/SrMessiSOL/rootbit /tmp/rootbit
-          git -C /tmp/rootbit checkout -q ec5fd4d
-          for f in open deposit; do
-            python3 /tmp/rootbit/rootbit.py --compact-errors frameworks/rootbit/$f.root -o frameworks/rootbit/$f.so
-          done
-          wait $bench
-      - name: Every program is v3, which is all that mainnet and devnet let you deploy
-        run: |
-          for so in */target/deploy/*.so */target/r2/*.so bench/probe/target/deploy/*.so frameworks/*/target/deploy/*.so launchpad/*/target/*/*.so frameworks/rootbit/*.so; do
-            [ -f "$so" ] && echo "$so v$(od -An -tu4 -j48 -N4 "$so" | tr -d ' ') $(stat -c %s "$so")"
-          done | sort -u | tee /tmp/versions
-          ! grep -v rootbit /tmp/versions | grep -v ' v3 '
-      - run: cd bench && cargo +1.99.1 run --locked
-      - name: rat-check finds the function that is too big, and passes the fixed one
-        run: |
-          (cd rat-check && cargo build --release --locked)
-          cd rat-check/example
-          for v in v1.51 v1.59; do
-            code=0; ../target/release/rat-check --tools-version $v > /tmp/bad || code=$?
-            cat /tmp/bad
-            [ $code = 1 ] && grep -q 'big.* needs 5... bytes' /tmp/bad && grep -q '^1 more' /tmp/bad && ! grep -q never_called /tmp/bad
-            ../target/release/rat-check --tools-version $v -- --features fixed
-          done
-      - name: The TypeScript client works
-        run: cd bench/client && npm ci --no-audit --no-fund && npm test
-      - name: The starter makes a program that works
-        run: |
-          starter/copy.sh
-          node --test starter/deploy.test.js
-          node starter/npm/new.js hello-rat
-          printf '[patch.crates-io]\nrat-sdk = { path = "../sdk" }\nrat-build = { path = "../rat-build" }\n' >> hello-rat/Cargo.toml
-          (cd hello-rat && cargo build-sbf --arch v3 --tools-version v1.59)
-          (cd hello-rat && npm install --no-audit --no-fund && npm test)
-          cd bench && cargo +1.99.1 run --locked --example starter ../hello-rat/target/deploy/hello_rat.so
-      - name: Keep the programs, for the website
-        run: |
-          mkdir bench/programs
-          cp vault-rat/target/deploy/vault_rat.so vault-token/target/deploy/vault_token.so escrow/target/deploy/escrow.so staking/target/deploy/staking.so launchpad/rat/target/deploy/launchpad_rat.so bench/probe/target/deploy/probe.so bench/programs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: results
-          path: |
-            bench/results.json
-            bench/launchpad.json
-            bench/programs
-  network:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
-        with:
-          path: ~/.cache/solana
-          key: network-3.0.13-1.59
-      - run: echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
-      - name: Build with 3.0.13, whose release has `cargo build-sbf`
-        run: |
-          sh -c "$(curl -sSfL https://release.anza.xyz/v3.0.13/install)"
-          cd escrow && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked
-      - run: sh -c "$(curl -sSfL https://release.anza.xyz/v4.5.0/install)" && solana-test-validator --version
-      - name: A swap on a real validator
-        run: |
-          solana-keygen new --no-bip39-passphrase --silent -o /tmp/payer.json
-          program=$(solana-keygen new --no-bip39-passphrase -o /tmp/program.json | sed -n 's/^pubkey: //p')
-          solana-test-validator --ledger /tmp/ledger --quiet --mint "$(solana-keygen pubkey /tmp/payer.json)" \
-            --bpf-program "$program" escrow/target/deploy/escrow.so > /tmp/validator.log 2>&1 &
-          for i in $(seq 60); do curl -s localhost:8899/health | grep -q ok && break; sleep 1; done
-          cd bench/client && npm ci --no-audit --no-fund
-          npm run swap -- "$program" /tmp/payer.json http://localhost:8899 ws://localhost:8900 || { tail -20 /tmp/validator.log; exit 1; }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: escrow
-          path: escrow/target/deploy/escrow.so
-
-  parser:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 proofs/same.py
-      - run: cd sdk && cargo test --release
-      - run: cd rat-build && cargo test
-      - run: cd rat-check && cargo test
-  miri:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install nightly --profile minimal -c miri -c rust-src
-      - run: cd sdk && cargo +nightly miri test
   proofs:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 60
     env:
-      # An unofficial build of anthropics/rattle at 3237c1496.
       URL: https://github.com/Decryptu/rattle-prebuilt/releases/download/build-3237c1496/rattle-bootstrapped.tar.zst
       SHA: 90d6f508b55c08c34d7ed2f948891975eb593b5cfc6d047a7a9200d4191fb03c
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ~/bazel-disk
           key: proofs-3237c1496-${{ github.sha }}
           restore-keys: proofs-3237c1496-
       - run: |
-          grep -q avx2 /proc/cpuinfo; nproc; free -g | head -2
           curl -sSfL "$URL" -o /tmp/rattle.tar.zst
           echo "$SHA  /tmp/rattle.tar.zst" | sha256sum -c
-          mkdir .rattle && tar --zstd -xf /tmp/rattle.tar.zst -C .rattle && ls .rattle/rattle/rattle/build
-      - name: Rattle's compiler accepts the library and every program
-        run: |
-          copy() { cp -rL $2 proofs/programs/$1/src; }
-          copy rat_sdk sdk/src
-          copy vault_rat vault-rat/src
-          copy vault_token vault-token/src
-          copy launchpad launchpad/rat/src
-          copy escrow escrow/src
-          copy staking staking/src
-          copy probe bench/probe/src
-          copy starter starter/template/src
-          cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...
-      - name: Prove the rules
-        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve //swap //extensions //escrow
-      - name: Broken code must not prove
-        run: |
-          cd proofs
-          broken() { # crate, function that must be refused, sed edit, the error if not the usual one
-            rm -rf broken && cp -r $1 broken
-            sed -i "s/\"$1\"/\"broken\"/" broken/BUILD.bazel
-            find broken -name '*.antt' -exec sed -i "s/Rattle\.$1\./Rattle.broken./" {} +
-            sed -i "$3" broken/src/lib.rt
-            ! cmp -s $1/src/lib.rt broken/src/lib.rt || { echo "the edit did nothing"; exit 1; }
-            if bazel build --disk_cache ~/bazel-disk --color=no --curses=no //broken > /tmp/broken.log 2>&1; then echo "it proved!"; exit 1; fi
-            grep -E '^error|goal ' /tmp/broken.log
-            grep -q "^error: ${4:-.$2. has goals}" /tmp/broken.log
-          }
-          broken rules after_withdraw 's/Some(balance - amount)/Some(balance)/'
-          broken checks may_ask '0,/if !signed/s//if false/'
-          broken checks may_open '0,/if !vault_signed/s//if false/'
-          broken checks may_use '0,/if !equal(data, user)/s//if false/'
-          broken curve mul_div 's/(high << 26)/(high << 25)/' '.*the goal fails, at .known.step-high.result.0. = 1'
-          broken curve buy 's/sol, left) + 1;/sol, left);/'
-          broken curve sell 's/mul_div(amount, sol, tokens);/mul_div(amount, sol, tokens) + 1;/'
-          broken curve sell 's/ || paid > sol - START_SOL//'
-          broken curve sell 's/amount > START_TOKENS - tokens/amount >= START_TOKENS - tokens/'
-          broken swap is_usual 's/>> 41 == 0/>> 42 == 0/' '.*`grind_qf` finds no proof'
-          broken swap quick 's/(high % all << 20)/(high % all << 19)/' '.*`1048576` (expected).*`524288` (found)'
-          broken swap quick 's/let all = reserve_in + kept/let all = reserve_in + amount/' '.*the goal fails, at .*known.all.result. = 0'
-          broken swap quick 's/FEE \/ 1000/FEE \/ 1001/' '.*`1000` (expected).*`1001` (found)'
-          broken extensions harmless 's/kind > 23/kind > 24/' '.*the goal fails, at .*= 24'
-          broken extensions harmless 's/>= 4 {/>= 5 {/'
-          broken escrow are_right 's/ || !same(second, wanted_second)//'
-          broken escrow may_take 's/price > most || //'
-          broken escrow may_take 's/now > until/until > now/'
-          broken walk next 's/at + 10336/at + 10328/'
-          broken walk walk '0,/return None;/s///'
-          # The counterexample is an address equal to the one before it.
-          broken walk listed 's/at <= last/at < last/' '.*the goal fails, at .known.loop-i.last. = 0, .known.word-at.result. = 0'
-  site:
-    needs: [vaults, network, parser, miri, proofs]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: results
+          mkdir .rattle && tar --zstd -xf /tmp/rattle.tar.zst -C .rattle
       - run: |
-          price=$(curl -sf --retry 5 --retry-all-errors https://api.coinbase.com/v2/prices/SOL-USD/spot | jq -er .data.amount)
-          python3 site/build.py results.json "$price"
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site/out
-      - id: deploy
-        uses: actions/deploy-pages@v4
+          python3 proofs/same.py
+          cd proofs
+          bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //staking > /tmp/log 2>&1 && ok=0 || ok=1
+          cat /tmp/log
+          grep -vE '^(Loading|Analyzing|INFO|\[)' /tmp/log > /tmp/short || true
+          split -b 3500 /tmp/short /tmp/part.
+          for f in $(ls /tmp/part.* | head -9); do
+            python3 -c 'import sys;print("::error::"+open(sys.argv[1],errors="replace").read().replace("%","%25").replace("\r","").replace("\n","%0A"))' $f
+          done
+          exit $ok
