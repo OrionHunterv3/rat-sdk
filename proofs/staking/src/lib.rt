@@ -57,6 +57,7 @@ pub fn may_stake(signed: bool, lamports: u64, lock: i64, least_lock: i64) -> u64
 #[inline(always)]
 #[total]
 pub fn time_staked(now: i64, since: i64, lock: i64) -> Result<u64, u64>
+    ensures refused { (code : _) → result ≡ Err code → (now -ℤ since <ℤ lock) ⊎ (now -ℤ since <ℤ pos 0) }
     ensures over { (time : _) → result ≡ Ok time → lock ≤ℤ now -ℤ since }
     ensures passed { (time : _) → result ≡ Ok time → pos time ≤ℤ now -ℤ since }
     ensures most { (time : _) → result ≡ Ok time → time ≤ 1073741824 }

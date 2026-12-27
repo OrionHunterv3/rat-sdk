@@ -32,4 +32,30 @@ jobs:
           for f in $(ls /tmp/part.* | head -9); do
             python3 -c 'import sys;print("::error::"+open(sys.argv[1],errors="replace").read().replace("%","%25").replace("\r","").replace("\n","%0A"))' $f
           done
-          exit $ok
+          [ $ok = 0 ] || exit 1
+      - run: |
+          cd proofs
+          broken() {
+            rm -rf broken && cp -r $1 broken
+            sed -i "s/\"$1\"/\"broken\"/" broken/BUILD.bazel
+            find broken -name '*.antt' -exec sed -i "s/Rattle\.$1\./Rattle.broken./" {} +
+            sed -i "$3" broken/src/lib.rt
+            if cmp -s $1/src/lib.rt broken/src/lib.rt; then echo "NOEDIT $2 $3" >> /tmp/sum; return; fi
+            if bazel build --disk_cache ~/bazel-disk --color=no --curses=no //broken > /tmp/broken.log 2>&1; then echo "PROVED $2 $3" >> /tmp/sum; return; fi
+            echo "refused $2 $3 :: $(grep -E '^error|goal ' /tmp/broken.log | head -3 | cut -c1-260 | tr '\n' '|')" >> /tmp/sum
+          }
+          broken staking may_open 's/rate > MOST_RATE || //'
+          broken staking may_stake '0,/if !signed/!s/if !signed/if false/'
+          broken staking may_stake 's/lock < least_lock || //'
+          broken staking may_stake 's/lamports == 0 || //'
+          broken staking time_staked 's/if time < lock || time < 0/if time < 0/'
+          broken staking time_staked 's/if time < lock ||/if time <= lock ||/'
+          broken staking time_staked 's/now.saturating_sub(since)/since.saturating_sub(now)/'
+          broken staking time_staked 's/MOST_TIME as u64 } else/time as u64 } else/'
+          broken staking reward 's/time \* 10_000 + lock/time * 1_000 + lock/'
+          broken staking reward 's/ + lock \* bonus//'
+          broken staking reward 's/as u128 \/ 10_000_000_000_000/as u128 \/ 1_000_000_000_000/'
+          broken staking reward 's/{ u64::MAX } else/{ 0 } else/'
+          broken staking reward 's/time as u128 \* lamports as u128/(time * lamports) as u128/'
+          split -l 5 /tmp/sum /tmp/s.
+          for f in /tmp/s.*; do python3 -c 'import sys;print("::warning::"+open(sys.argv[1]).read().replace("%","%25").replace("\n","%0A"))' $f; done
