@@ -27,6 +27,7 @@ jobs:
           (cd vault-token && cargo build-sbf --arch v3 --tools-version v1.59)
           (cd escrow && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
           (cd staking && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
+          (cd amm && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
           (cd bench/probe && cargo build-sbf --arch v3 --tools-version v1.59 -- --locked)
           (cd vault-pinocchio && cargo build-sbf --arch v3 --tools-version v1.59)
           (cd vault-pinocchio && cargo build-sbf --arch v3 --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
@@ -150,7 +151,7 @@ jobs:
           copy starter starter/template/src
           cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...
       - name: Prove the rules
-        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve //extensions //escrow
+        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve //swap //extensions //escrow
       - name: Broken code must not prove
         run: |
           cd proofs
@@ -173,6 +174,10 @@ jobs:
           broken curve sell 's/mul_div(amount, sol, tokens);/mul_div(amount, sol, tokens) + 1;/'
           broken curve sell 's/ || paid > sol - START_SOL//'
           broken curve sell 's/amount > START_TOKENS - tokens/amount >= START_TOKENS - tokens/'
+          broken swap is_usual 's/>> 41 == 0/>> 42 == 0/'
+          broken swap quick 's/(high % all << 20)/(high % all << 19)/'
+          broken swap quick 's/let all = reserve_in + kept/let all = reserve_in + amount/'
+          broken swap quick 's/FEE \/ 1000/FEE \/ 1001/'
           broken extensions harmless 's/kind > 23/kind > 24/' '.*the goal fails, at .*= 24'
           broken extensions harmless 's/>= 4 {/>= 5 {/'
           broken escrow are_right 's/ || !same(second, wanted_second)//'

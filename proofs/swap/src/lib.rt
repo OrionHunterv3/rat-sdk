@@ -1,0 +1,32 @@
+//! The swap pool's price rules from `amm/src/rules.rt`, with contracts that Rattle proves.
+//! `proofs/same.py` checks that both files have the same code.
+
+/// The fee, in thousandths of what a trader pays in.
+const FEE: u64 = 3;
+
+/// Whether `quick` works: both reserves below 2^43, and `amount` below 2^41.
+#[inline(always)]
+#[total]
+pub fn is_usual(reserve_in: u64, reserve_out: u64, amount: u64) -> bool
+    ensures { result ≡ true → (reserve_in < 2 ^ 43) × (reserve_out < 2 ^ 43) × (amount < 2 ^ 41) }
+{
+    ((reserve_in | reserve_out) >> 2 | amount) >> 41 == 0
+}
+
+/// What `amount` buys, for the sizes that `is_usual` allows.
+///
+/// `kept * reserve_out` doesn't fit in 64 bits, and dividing 128 bits is slow on Solana. This is
+/// long division instead, with 20 bits of `reserve_out` at a time, so that no step goes past 64.
+#[inline(always)]
+#[total]
+pub fn quick(reserve_in: u64, reserve_out: u64, amount: u64) -> u64
+    requires { (reserve_in < 2 ^ 43) × (reserve_out < 2 ^ 43) × (amount < 2 ^ 41) × (0 < amount) }
+    ensures exact { result ≡ (amount - amount * 3 / 1000) * reserve_out / (reserve_in + (amount - amount * 3 / 1000)) }
+    ensures keeps { reserve_in * reserve_out ≤ (reserve_in + amount) * (reserve_out - result) }
+{
+    let kept = amount - amount * FEE / 1000;
+    let all = reserve_in + kept;
+    let high = (reserve_out >> 20) * kept;
+    let low = (high % all << 20) + (reserve_out & 0xf_ffff) * kept;
+    (high / all << 20) + low / all
+}

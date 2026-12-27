@@ -1,4 +1,4 @@
-// The price rules of the swap pool. This is the part to prove.
+// The price rules of the swap pool. `quick` and `is_usual` are proven in `proofs/swap`.
 
 /// The fee, in thousandths of what a trader pays in.
 const FEE: u64 = 3;

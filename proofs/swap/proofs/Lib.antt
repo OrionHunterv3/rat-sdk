@@ -1,0 +1,80 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from Prim.Native.Nat use bit_and, bit_or, ℕ, ◌+◌, ◌-◌, ◌*◌, ◌/◌, ◌%◌, ◌<◌, ◌≤◌, ◌^◌
+from Rattle.swap.crate.needs use
+    is_usual-returns-goal, quick-returns-clause-exact-goal, quick-returns-clause-keeps-goal
+from native.Bits use bit_and-two-pow-sub-one, le-bit_or_left, le-bit_or_right
+from native.Nat use
+    div-add-mod, div-eq_of_lt-le, div-le_of_le-mul, div-mul-le_self, mod-lt, mul-le-mul_left, mul-le-mul_right
+from std.Path use ap, ap₂, sym, ◌∙◌, ◌≡◌
+
+usual : (i o a : ℕ) → bit_or (bit_or i o / 2 ^ 2) a / 2 ^ 41 ≡ 0 → (i < 2 ^ 43) × (o < 2 ^ 43) × (a < 2 ^ 41)
+usual i o a zero =
+    let either = le-bit_or_left (bit_or i o / 2 ^ 2) a in
+    (omega only (zero, either, le-bit_or_left i o),
+      omega only (zero, either, le-bit_or_right i o),
+      omega only (zero, le-bit_or_right (bit_or i o / 2 ^ 2) a))
+
+pub is_usual-returns {𝓁} : is_usual-returns-goal {𝓁}
+is_usual-returns known = λ yes. usual known.args.reserve_in known.args.reserve_out known.args.amount (grind_qf yes)
+
+-- Two steps of 20 bits are one division.
+long_division : (k h l a q₁ r₁ q₂ r₂ : ℕ)
+    → a * q₁ + r₁ ≡ h * k
+    → a * q₂ + r₂ ≡ r₁ * 2 ^ 20 + l * k
+    → (q₁ * 2 ^ 20 + q₂) * a + r₂ ≡ k * (h * 2 ^ 20 + l)
+long_division k h l a q₁ r₁ q₂ r₂ one two = omega only (one, two)
+
+is_quotient : (x d q r : ℕ) → q * d + r ≡ x → r < d → x / d ≡ q
+is_quotient x d q r is under = div-eq_of_lt-le d (omega only is) (omega only (is, under))
+
+divides : (o k a high low : ℕ) → o < 2 ^ 43 → a < 2 ^ 44 → 0 < a → k ≤ a
+    → high ≡ (o / 2 ^ 20) * k
+    → low ≡ (((high % a) * 2 ^ 20) % 2 ^ 64) + bit_and o 1048575 * k
+    → (((high / a) * 2 ^ 20) % 2 ^ 64) + low / a ≡ k * o / a
+divides o k a high low o_fits a_fits positive k_fits high_is low_is =
+    let h = o / 2 ^ 20 in
+    let l = bit_and o 1048575 in
+    let under : high % a < a = mod-lt high positive in
+    let low_whole : low ≡ (high % a) * 2 ^ 20 + l * k = omega only (low_is, under, a_fits) in
+    let digits : h * 2 ^ 20 + l ≡ o = omega only (bit_and-two-pow-sub-one 20 o) in
+    let whole = long_division k h l a (high / a) (high % a) (low / a) (low % a)
+        (div-add-mod high a ∙ high_is) (div-add-mod low a ∙ low_whole) in
+    let small : high / a ≤ h = div-le_of_le-mul a (omega only (high_is, mul-le-mul_left h k_fits)) in
+    omega only (small, o_fits,
+      is_quotient (k * o) a ((high / a) * 2 ^ 20 + low / a) (low % a) (whole ∙ ap (λ n. k * n) digits) (mod-lt low positive))
+
+pub quick-returns-clause-exact {𝓁} : quick-returns-clause-exact-goal {𝓁}
+quick-returns-clause-exact known =
+    let i = known.args.reserve_in in
+    let o = known.args.reserve_out in
+    let (i_fits, o_fits, m_fits, some) = known.requires in
+    divides o known.kept.result known.all.result known.high.result known.low.result o_fits
+        (omega only (known.all.is, known.kept.is, i_fits, m_fits))
+        (omega only (known.all.is, known.kept.is, some))
+        (omega only known.all.is) known.high.is known.low.is
+    ∙ ap₂ (λ k a. k * o / a) known.kept.is (known.all.is ∙ ap (λ n. i + n) known.kept.is)
+
+-- What stays, `u`, is worth at least what the pool had, whatever part `f` of the payment is the fee.
+grows : (i k f t u : ℕ) → t * (i + k) ≤ k * (t + u) → i * (t + u) ≤ (i + k + f) * u
+grows i k f t u paid = omega only paid
+
+keeps : (i o m k t : ℕ) → k ≤ m → t ≡ k * o / (i + k) → i * o ≤ (i + m) * (o - t)
+keeps i o m k t kept_fits is =
+    let paid : t * (i + k) ≤ k * o = omega only (ap (λ n. n * (i + k)) is, div-mul-le_self (k * o) (i + k)) in
+    let under : k ≤ i + k = omega in
+    let left : t ≤ o = omega only (is, div-le_of_le-mul (i + k) (mul-le-mul_right o under)) in
+    let parts : o ≡ t + (o - t) = omega only left in
+    let whole : i + m ≡ i + k + (m - k) = omega only kept_fits in
+    omega only (ap (λ n. i * n) parts, ap (λ n. n * (o - t)) whole,
+      grows i k (m - k) t (o - t) (omega only (paid, ap (λ n. k * n) parts)))
+
+pub quick-returns-clause-keeps {𝓁} : quick-returns-clause-keeps-goal {𝓁}
+quick-returns-clause-keeps known =
+    let m = known.args.amount in
+    let kept_fits : m - m * 3 / 1000 ≤ m = omega in
+    keeps known.args.reserve_in known.args.reserve_out m (m - m * 3 / 1000) _
+        kept_fits (quick-returns-clause-exact known)

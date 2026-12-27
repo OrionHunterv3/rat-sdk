@@ -37,3 +37,4 @@ same("proofs/checks/src/lib.rt", "vault-rat/src/checks.rt", ["refuse", "equal", 
 same("proofs/curve/src/lib.rt", "launchpad/curve.rt", [])
 same("proofs/extensions/src/lib.rt", "sdk/src/extensions.rt", [])
 same("proofs/escrow/src/lib.rt", "escrow/src/checks.rt", ["refuse", "same"], ["sdk/src/lib.rt"])
+same("proofs/swap/src/lib.rt", "amm/src/rules.rt", [])
