@@ -51,6 +51,16 @@ jobs:
           done | sort -u | tee /tmp/versions
           ! grep -v rootbit /tmp/versions | grep -v ' v3 '
       - run: cd bench && cargo +1.99.1 run --locked
+      - name: rat-check finds the function that is too big, and passes the fixed one
+        run: |
+          (cd rat-check && cargo build --release --locked)
+          cd rat-check/example
+          for v in v1.51 v1.59; do
+            code=0; ../target/release/rat-check --tools-version $v > /tmp/bad || code=$?
+            cat /tmp/bad
+            [ $code = 1 ] && grep -q 'big.* needs 5... bytes' /tmp/bad && grep -q '^1 more' /tmp/bad && ! grep -q never_called /tmp/bad
+            ../target/release/rat-check --tools-version $v -- --features fixed
+          done
       - name: The TypeScript client works
         run: cd bench/client && npm ci --no-audit --no-fund && npm test
       - name: The starter makes a program that works
@@ -110,6 +120,7 @@ jobs:
       - run: python3 proofs/same.py
       - run: cd sdk && cargo test --release
       - run: cd rat-build && cargo test
+      - run: cd rat-check && cargo test
   miri:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
