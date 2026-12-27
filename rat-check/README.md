@@ -25,6 +25,7 @@ The compiler also complains about functions nothing calls, often deep in some de
 ## What it can't do
 
 - It needs your source code. It can't check a program that is already deployed.
+- It says a function is in your program, not that anything calls it. Old code that no instruction reaches any more still counts, so look before you worry.
 - It trusts the compiler's number for each function.
 - It looks at the size of each function's stack, and at nothing else. An ok here doesn't mean your program is safe.
 
