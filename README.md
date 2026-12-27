@@ -165,10 +165,11 @@ Rattle checks these on each push.
   - The curve's SOL times its tokens never falls, and nothing in the calculation overflows.
   - The new amounts match what moved, and the buyer's or seller's limit is kept.
   - A sale never takes the curve below the SOL it started with. While that product is at least its starting value, a sale is never refused because the curve is short of SOL.
+- **[The swap pool's math](proofs/swap/src/lib.rt)**, for reserves below 2^43 and payments below 2^41: what a trader gets is exact, nothing overflows, and the pool's `x * y` never falls. Larger pools use a slower path that isn't proven.
 - **[The escrow's checks](proofs/escrow/src/lib.rt)**: they pass only if the maker signed and both amounts are more than zero, if both accounts are the ones in the offer, and if it isn't too late and the taker pays no more and gets no less than they said.
 - **[Which Token-2022 coins are refused](proofs/extensions/src/lib.rt)**: `tokens` accepts a mint only if every extension in its list is metadata or a group. This assumes that Token-2022 lists them [as described here](proofs/extensions/specs/Lib.antt).
 
-CI also breaks this code on purpose in seventeen ways and checks that Rattle refuses each one.
+CI also breaks this code on purpose in twenty-one ways and checks that Rattle refuses each one.
 
 ## What is trusted or only tested
 
@@ -184,7 +185,7 @@ CI also breaks this code on purpose in seventeen ways and checks that Rattle ref
 You need Rust 1.97.1 or newer and the Solana CLI.
 
 ```sh
-for v in vault-rat vault-pinocchio vault-token escrow staking bench/probe; do (cd $v && cargo build-sbf --arch v3 --tools-version v1.59); done
+for v in vault-rat vault-pinocchio vault-token escrow staking amm bench/probe; do (cd $v && cargo build-sbf --arch v3 --tools-version v1.59); done
 (cd vault-pinocchio && cargo build-sbf --arch v3 --tools-version v1.59 --features r2 --sbf-out-dir target/r2)
 for f in native anchor steel quasar; do (cd frameworks/$f && cargo build-sbf --arch v3 --tools-version v1.59); done
 for f in rat pinocchio anchor; do (cd launchpad/$f && cargo build-sbf --arch v3 --tools-version v1.59); done

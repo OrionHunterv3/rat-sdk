@@ -1,0 +1,32 @@
+// The price rules of the swap pool. `quick` and `is_usual` are proven in `proofs/swap`.
+
+/// The fee, in thousandths of what a trader pays in.
+const FEE: u64 = 3;
+
+/// Whether `quick` works: both reserves below 2^43, and `amount` below 2^41.
+#[inline(always)]
+pub fn is_usual(reserve_in: u64, reserve_out: u64, amount: u64) -> bool {
+    ((reserve_in | reserve_out) >> 2 | amount) >> 41 == 0
+}
+
+/// What `amount` buys, for the sizes that `is_usual` allows.
+///
+/// `kept * reserve_out` doesn't fit in 64 bits, and dividing 128 bits is slow on Solana. This is
+/// long division instead, with 20 bits of `reserve_out` at a time, so that no step goes past 64.
+#[inline(always)]
+pub fn quick(reserve_in: u64, reserve_out: u64, amount: u64) -> u64 {
+    let kept = amount - amount * FEE / 1000;
+    let all = reserve_in + kept;
+    let high = (reserve_out >> 20) * kept;
+    let low = (high % all << 20) + (reserve_out & 0xf_ffff) * kept;
+    (high / all << 20) + low / all
+}
+
+/// What `amount` buys, for any sizes with `reserve_in + amount` below 2^64.
+#[inline(never)]
+pub fn slow(reserve_in: u64, reserve_out: u64, amount: u64) -> u64 {
+    let kept = amount - (amount / 1000 * FEE + amount % 1000 * FEE / 1000);
+    let all = reserve_in + kept;
+    if all == 0 { return 0; }
+    (reserve_out as u128 * kept as u128 / all as u128) as u64
+}

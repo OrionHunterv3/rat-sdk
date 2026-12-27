@@ -2,6 +2,7 @@
 #[allow(improper_ctypes)] // The runtime reads `&[T]` as a pointer and a length.
 unsafe extern "C" {
     fn sol_log_(text: *const u8, len: u64);
+    fn sol_log_64_(a: u64, b: u64, c: u64, d: u64, e: u64);
     fn sol_log_data(parts: *const &[u8], n: u64);
 }
 
@@ -9,6 +10,12 @@ unsafe extern "C" {
 #[inline(always)]
 pub fn text(line: &str) {
     unsafe { sol_log_(line.as_ptr(), line.len() as u64) }
+}
+
+/// Writes five numbers to the log, in hex.
+#[inline(always)]
+pub fn numbers(a: u64, b: u64, c: u64, d: u64, e: u64) {
+    unsafe { sol_log_64_(a, b, c, d, e) }
 }
 
 /// Writes an event for apps to read. Each part is a separate base64 string in the log.
