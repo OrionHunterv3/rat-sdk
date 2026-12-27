@@ -1,0 +1,11 @@
+[package]
+name = "rat-check"
+version = "0.1.0"
+edition = "2021"
+description = "Builds your Solana program and fails if a function in it uses more than 4 KB of stack"
+license = "Apache-2.0"
+readme = "README.md"
+repository = "https://github.com/fwmu/rat-sdk"
+keywords = ["solana", "sbpf", "stack", "check"]
+
+[workspace]
