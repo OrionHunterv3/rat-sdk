@@ -28,5 +28,39 @@ pub fn slow(reserve_in: u64, reserve_out: u64, amount: u64) -> u64 {
     let kept = amount - (amount / 1000 * FEE + amount % 1000 * FEE / 1000);
     let all = reserve_in + kept;
     if all == 0 { return 0; }
-    (reserve_out as u128 * kept as u128 / all as u128) as u64
+    mul_div(reserve_out, kept, all)
+}
+
+/// `a * b / d`, when that is below 2^64. The compiler's own 128-bit division costs twice as much
+/// on Solana. This is long division, with 32 bits at a time.
+#[inline(always)]
+fn mul_div(a: u64, b: u64, d: u64) -> u64 {
+    let wide = a as u128 * b as u128;
+    let (mut high, mut low, mut d) = ((wide >> 64) as u64, wide as u64, d);
+    if high == 0 { return low / d; }
+    // Move everything up until the top bit of `d` is set.
+    let mut n = 0;
+    if d >> 32 == 0 { d <<= 32; n += 32; }
+    if d >> 48 == 0 { d <<= 16; n += 16; }
+    if d >> 56 == 0 { d <<= 8; n += 8; }
+    if d >> 60 == 0 { d <<= 4; n += 4; }
+    if d >> 62 == 0 { d <<= 2; n += 2; }
+    if d >> 63 == 0 { d <<= 1; n += 1; }
+    if n != 0 { high = high << n | low >> (64 - n); low <<= n; }
+    let (first, rest) = half(high, low >> 32, d);
+    (first << 32) + half(rest, low & 0xffff_ffff, d).0
+}
+
+/// The next 32 bits of the answer, and what is left over. `d` has its top bit set.
+#[inline(always)]
+fn half(high: u64, next: u64, d: u64) -> (u64, u64) {
+    let (top, bottom) = (d >> 32, d & 0xffff_ffff);
+    let (mut q, mut r) = (high / top, high % top);
+    // The guess is at most two too big.
+    while q >> 32 != 0 || q * bottom > (r << 32 | next) {
+        q -= 1;
+        r += top;
+        if r >> 32 != 0 { break; }
+    }
+    (q, (high << 32 | next).wrapping_sub(q.wrapping_mul(d)))
 }
