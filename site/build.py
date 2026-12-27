@@ -108,7 +108,7 @@ shutil.copytree(here / "logos", out / "logos")
 for logo in ("logo.svg", "logo.png"):
     shutil.copy(here.parent / "assets" / logo, out / logo)
 (out / "index.html").write_text(page)
-for file in ("app.js", "card.png"):
+for file in ("app.js", "theme.js", "card.png"):
     shutil.copy(here / file, out / file)
 
 # The programs this build made, to download. Only CI has them.

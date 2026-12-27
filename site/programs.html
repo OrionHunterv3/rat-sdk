@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>rat-sdk programs</title>
-<meta name="description" content="Five Solana programs written in Rattle, built in public from source, with checksums.">
+<meta name="description" content="Six Solana programs written in Rattle, built in public from source, with checksums.">
 <meta property="og:title" content="rat-sdk programs">
 <meta property="og:description" content="Solana programs written in Rattle, built in public from source, with checksums.">
 <meta property="og:url" content="https://ratsdk.fun/programs/">
 <meta property="og:image" content="https://ratsdk.fun/card.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#0b0d11">
 <link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
 {{STYLE}}
 </head>
 <body>
@@ -19,9 +21,10 @@
 <a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
 <a href="https://github.com/fwmu/rat-sdk">github</a>
 <a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
 </nav></header>
 <main>
-<p class="intro">Five Solana programs written in Rattle with rat-sdk, for testing your own tools on. All are SBPF v3.</p>
+<p class="intro">Six Solana programs written in Rattle with rat-sdk, for testing your own tools on. All are SBPF v3.</p>
 <p class="intro">Experimental and unaudited.</p>
 
 <h2>Programs</h2>
@@ -38,5 +41,6 @@ shasum -a 256 target/deploy/escrow.so</code></pre>
 <pre><code>{{SUMS}}</code></pre>
 <p>Licensed under <a href="https://github.com/fwmu/rat-sdk/blob/main/LICENSE">Apache-2.0</a>.</p>
 </main>
+<script src="../theme.js"></script>
 </body>
 </html>

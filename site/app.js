@@ -12,8 +12,8 @@ const once = (el, run) => new IntersectionObserver((seen, watch) => {
 }, { threshold: 0.2 }).observe(el);
 for (const d of document.querySelectorAll("details")) d.open = false;
 
-const YES = '<svg viewBox="0 0 26 26" fill="none" stroke="#0d1117" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="11"/><path d="M8.5 13.5l3 3 6-7"/></svg>';
-const NO = '<svg viewBox="0 0 26 26" fill="none" stroke="#c9402a" stroke-width="2" stroke-linecap="round"><circle cx="13" cy="13" r="11"/><path d="M9 9l8 8M17 9l-8 8"/></svg>';
+const YES = '<svg viewBox="0 0 26 26" fill="none" stroke="var(--strong)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="11"/><path d="M8.5 13.5l3 3 6-7"/></svg>';
+const NO = '<svg viewBox="0 0 26 26" fill="none" stroke="var(--red)" stroke-width="2" stroke-linecap="round"><circle cx="13" cy="13" r="11"/><path d="M9 9l8 8M17 9l-8 8"/></svg>';
 function verdict(box, ok, title, text, code) {
   box.innerHTML = ok ? YES : NO;
   box.firstChild.classList.add("stamp");
@@ -153,7 +153,7 @@ const svg = (w, h, inside) => `<svg viewBox="0 0 ${w} ${h}" role="img">${inside}
 const sold = (c) => Number(START_TOKENS - c.tokens) / 1e12, inSol = (n) => Number(n) / 1e9;
 const trace = (points) => points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
 const priceOf = (c) => inSol(c.sol) / (Number(c.tokens) / 1e12); // SOL for a million tokens
-const PER = 5, SHOWN = 60, UP = "#089981", DOWN = "#c9402a";
+const PER = 5, SHOWN = 60, UP = "var(--up)", DOWN = "var(--red)";
 let curve, candles, trades, falls, running = 0, mood = 0, over = null;
 const nice = (span) => { const p = 10 ** Math.floor(Math.log10(span)); return [1, 2, 5, 10].map((n) => n * p).find((n) => span / n <= 5); };
 function drawCurve() {
@@ -165,9 +165,9 @@ function drawCurve() {
   const y = (v) => 232 - ((v - bottom) / span) * 200;
   let out = "";
   const step = nice(span), digits = Math.max(3, -Math.floor(Math.log10(step)));
-  for (let n = Math.ceil(bottom / step); n * step <= bottom + span; n++) out += `<line x1="0" x2="${right}" y1="${y(n * step)}" y2="${y(n * step)}" stroke="#eef0f2"/>${Math.abs(y(n * step) - y(seen[seen.length - 1].close)) < 17 ? "" : `<text x="${right + 8}" y="${y(n * step) + 4}">${(n * step).toFixed(digits)}</text>`}`;
+  for (let n = Math.ceil(bottom / step); n * step <= bottom + span; n++) out += `<line x1="0" x2="${right}" y1="${y(n * step)}" y2="${y(n * step)}" stroke="var(--grid)"/>${Math.abs(y(n * step) - y(seen[seen.length - 1].close)) < 17 ? "" : `<text x="${right + 8}" y="${y(n * step) + 4}">${(n * step).toFixed(digits)}</text>`}`;
   const every = narrow ? 8 : 10;
-  seen.forEach((c, i) => { if (c.n % every === 0) out += `<line x1="${x(i)}" x2="${x(i)}" y1="32" y2="372" stroke="#eef0f2"/><text x="${x(i)}" y="391" text-anchor="middle">${c.n * PER}</text>`; });
+  seen.forEach((c, i) => { if (c.n % every === 0) out += `<line x1="${x(i)}" x2="${x(i)}" y1="32" y2="372" stroke="var(--grid)"/><text x="${x(i)}" y="391" text-anchor="middle">${c.n * PER}</text>`; });
   const most = Math.max(...seen.map((c) => c.volume), 1e-9);
   seen.forEach((c, i) => {
     const color = c.close >= c.open ? UP : DOWN, top = y(Math.max(c.open, c.close)), tall = Math.max(1.5, Math.abs(y(c.open) - y(c.close)));
@@ -177,16 +177,16 @@ function drawCurve() {
   // What is proven, as an indicator under the price.
   const k = seen.map((c) => c.grown), k0 = k[0], k1 = Math.max(k[k.length - 1], k0 + 1), ky = (v) => 366 - ((v - k0) / (k1 - k0)) * 42;
   const last = seen[seen.length - 1], color = last.close >= last.open ? UP : DOWN;
-  out += `<line x1="0" x2="${w}" y1="296" y2="296" stroke="#e6e8eb"/><line x1="0" x2="${w}" y1="372" y2="372" stroke="#e6e8eb"/><line x1="${right}" x2="${right}" y1="26" y2="372" stroke="#e6e8eb"/>
-<path d="${trace(k.map((v, i) => [x(i), ky(v)]))}" fill="none" stroke="#0d1117" stroke-width="1.75" stroke-linejoin="round"/><circle cx="${x(k.length - 1)}" cy="${ky(k[k.length - 1])}" r="3" fill="#0d1117"/>
+  out += `<line x1="0" x2="${w}" y1="296" y2="296" stroke="var(--line)"/><line x1="0" x2="${w}" y1="372" y2="372" stroke="var(--line)"/><line x1="${right}" x2="${right}" y1="26" y2="372" stroke="var(--line)"/>
+<path d="${trace(k.map((v, i) => [x(i), ky(v)]))}" fill="none" stroke="var(--strong)" stroke-width="1.75" stroke-linejoin="round"/><circle cx="${x(k.length - 1)}" cy="${ky(k[k.length - 1])}" r="3" fill="var(--strong)"/>
 <text x="${right + 8}" y="${ky(k[k.length - 1]) + 4}">+${Math.round(k[k.length - 1]).toLocaleString("en-US")}</text>
-<line x1="0" x2="${right}" y1="${y(last.close)}" y2="${y(last.close)}" stroke="${color}" stroke-dasharray="2 3"/><rect x="${right}" y="${y(last.close) - 10}" width="58" height="20" rx="3" fill="${color}"/><text x="${right + 8}" y="${y(last.close) + 4}" style="fill:#fff">${last.close.toFixed(4)}</text>`;
+<line x1="0" x2="${right}" y1="${y(last.close)}" y2="${y(last.close)}" stroke="${color}" stroke-dasharray="2 3"/><rect x="${right}" y="${y(last.close) - 10}" width="58" height="20" rx="3" fill="${color}"/><text x="${right + 8}" y="${y(last.close) + 4}" style="fill:var(--tag)">${last.close.toFixed(4)}</text>`;
   const at = over && Math.max(0, Math.min(seen.length - 1, Math.round((over[0] * w - 2) / slot - 0.5)));
   const c = over ? seen[at] : last;
   if (over) {
     const cy = over[1] * h;
-    out += `<g stroke="#8d94a0" stroke-dasharray="4 4"><line x1="${x(at)}" x2="${x(at)}" y1="26" y2="372"/>${cy > 26 && cy < 372 ? `<line x1="0" x2="${right}" y1="${cy}" y2="${cy}"/>` : ""}</g>`;
-    if (cy > 32 && cy < 232) out += `<rect x="${right}" y="${cy - 10}" width="58" height="20" rx="3" fill="#0d1117"/><text x="${right + 8}" y="${cy + 4}" style="fill:#fff">${(bottom + ((232 - cy) / 200) * span).toFixed(4)}</text>`;
+    out += `<g stroke="var(--soft)" stroke-dasharray="4 4"><line x1="${x(at)}" x2="${x(at)}" y1="26" y2="372"/>${cy > 26 && cy < 372 ? `<line x1="0" x2="${right}" y1="${cy}" y2="${cy}"/>` : ""}</g>`;
+    if (cy > 32 && cy < 232) out += `<rect x="${right}" y="${cy - 10}" width="58" height="20" rx="3" fill="var(--strong)"/><text x="${right + 8}" y="${cy + 4}" style="fill:var(--back)">${(bottom + ((232 - cy) / 200) * span).toFixed(4)}</text>`;
   }
   const tone = c.close >= c.open ? UP : DOWN, move = (c.close / c.open - 1) * 100;
   const part = (name, v) => `<tspan dx="8">${name}</tspan> <tspan style="fill:${tone}">${v}</tspan>`;
@@ -269,12 +269,12 @@ function drawStake() {
   const open = time >= lock, at = open ? y(pays(time)) : b;
   const step = 10 ** Math.floor(Math.log10(most / 1e6)), by = (most / 1e6 / step > 5 ? 2 : most / 1e6 / step > 2 ? 1 : 0.5) * step * 1e6;
   let grid = "";
-  for (let v = 0; v <= most; v += by) grid += `<line x1="${l}" x2="${w - 12}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e8eb"/><text x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${coins(v)}</text>`;
+  for (let v = 0; v <= most; v += by) grid += `<line x1="${l}" x2="${w - 12}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${l - 8}" y="${y(v) + 4}" text-anchor="end">${coins(v)}</text>`;
   for (const d of [0, 100, 200, 300, 400]) grid += `<text x="${x(d)}" y="${b + 20}" text-anchor="middle">${d}</text>`;
-  $("stake-plot").innerHTML = svg(w, h, `<rect x="${l}" y="10" width="${x(lock) - l}" height="${b - 10}" fill="#f3f4f6"/>${grid}<text x="${l + 10}" y="28">${lock > 28 ? "locked" : ""}</text>
-<line x1="${l}" x2="${x(lock)}" y1="${b}" y2="${b}" stroke="#c9402a" stroke-width="2"/><line x1="${x(lock)}" x2="${x(lock)}" y1="${b}" y2="${y(pays(lock))}" stroke="#c9402a" stroke-width="2" stroke-dasharray="3 4"/>
-<line x1="${x(lock)}" y1="${y(pays(lock))}" x2="${x(400)}" y2="${y(pays(400))}" stroke="#c9402a" stroke-width="2"/>
-<line x1="${x(time)}" x2="${x(time)}" y1="10" y2="${b}" stroke="#0d1117" stroke-dasharray="2 3" opacity=".5"/><circle cx="${x(time)}" cy="${at}" r="6" fill="${open ? "#c9402a" : "#0d1117"}" stroke="#fff" stroke-width="2"/>`);
+  $("stake-plot").innerHTML = svg(w, h, `<rect x="${l}" y="10" width="${x(lock) - l}" height="${b - 10}" fill="var(--shade)"/>${grid}<text x="${l + 10}" y="28">${lock > 28 ? "locked" : ""}</text>
+<line x1="${l}" x2="${x(lock)}" y1="${b}" y2="${b}" stroke="var(--red)" stroke-width="2"/><line x1="${x(lock)}" x2="${x(lock)}" y1="${b}" y2="${y(pays(lock))}" stroke="var(--red)" stroke-width="2" stroke-dasharray="3 4"/>
+<line x1="${x(lock)}" y1="${y(pays(lock))}" x2="${x(400)}" y2="${y(pays(400))}" stroke="var(--red)" stroke-width="2"/>
+<line x1="${x(time)}" x2="${x(time)}" y1="10" y2="${b}" stroke="var(--strong)" stroke-dasharray="2 3" opacity=".5"/><circle cx="${x(time)}" cy="${at}" r="6" fill="${open ? "var(--red)" : "var(--strong)"}" stroke="var(--back)" stroke-width="2"/>`);
   verdict($("stake-verdict"), open, open ? "Paid." : "Refused.", open ? `${coins(pays(time))} coins, and all ${sol} SOL back.` : `The lock has ${days(lock - time)} to go. The SOL stays where it is.`);
   if (was === open) $("stake-verdict").firstChild.classList.remove("stamp");
   was = open;

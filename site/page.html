@@ -21,9 +21,12 @@
 <meta name="twitter:description" content="A small library for writing Solana programs in Rattle. Try to break our code, and see it refused.">
 <meta name="twitter:image" content="https://ratsdk.fun/card.png">
 <link rel="canonical" href="https://ratsdk.fun/">
+<meta name="theme-color" content="#0b0d11">
 <link rel="icon" href="logo.svg">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
 <style>
-:root { color-scheme: only light; --back: #fff; --text: #3f4654; --strong: #0d1117; --soft: #6b7280; --line: #e6e8eb; --red: #c9402a }
+:root { color-scheme: dark; --back: #0b0d11; --text: #b3bac6; --strong: #f1f3f6; --soft: #8b93a1; --line: #232832; --grid: #191d25; --shade: #141820; --red: #f0664f; --wash: #3a1b16; --bar: #4a5261; --bar-over: #6a7384; --dot: #3c4451; --up: #26b8a0; --tag: #0b0d11 }
+:root[data-theme=light] { color-scheme: light; --back: #fff; --text: #3f4654; --strong: #0d1117; --soft: #6b7280; --line: #e6e8eb; --grid: #eef0f2; --shade: #f3f4f6; --red: #c9402a; --wash: #fbeae7; --bar: #b9bec7; --bar-over: #8d94a0; --dot: #c6cad1; --up: #089981; --tag: #fff }
 * { box-sizing: border-box }
 body { margin: 0; background: var(--back); color: var(--text); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif }
 header { border-bottom: 1px solid var(--line) }
@@ -59,6 +62,21 @@ li::marker { color: var(--soft) }
 .get a { display: flex }
 .get img { width: 32px; height: 32px; object-fit: contain }
 button, input { font: inherit }
+#lamp { display: none; flex: none; width: 56px; height: 56px; margin: 0 -10px 0 -8px; padding: 0; border: 0; border-radius: 50%; background: none; filter: drop-shadow(0 4px 5px #0005); transition: transform .25s cubic-bezier(.3, 1.8, .5, 1), filter .15s; view-transition-name: lamp; -webkit-tap-highlight-color: transparent }
+.js #lamp { display: block }
+#lamp canvas { display: block; width: 56px; height: 56px }
+#lamp:hover { transform: scale(1.08) }
+#lamp:active { transform: scale(.84); filter: drop-shadow(0 1px 1px #0008) brightness(.88); transition-duration: .08s }
+#lamp.flat { background: radial-gradient(circle at 12px 11px, #fdfcf7, #b9b9bd 12px, #55565e 26px) center / 37px 37px no-repeat }
+[data-theme=light] #lamp.flat { background: radial-gradient(circle at 12px 11px, #fff6c9, #ffb52e 14px, #ee7410 26px) center / 37px 37px no-repeat }
+#lamp.flat { clip-path: circle(18.5px) }
+#lamp.flat canvas { visibility: hidden }
+::view-transition-old(root) { animation: none }
+::view-transition-new(root) { animation: spread .75s cubic-bezier(.65, 0, .35, 1) }
+::view-transition-old(lamp) { display: none }
+::view-transition-new(lamp), ::view-transition-group(lamp) { animation: none }
+@keyframes spread { from { clip-path: circle(0 at var(--x) var(--y)) } to { clip-path: circle(var(--far) at var(--x) var(--y)) } }
+:root:not([data-theme=light]) img[src$="github.svg"] { filter: invert(1) }
 button { cursor: pointer }
 button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--red); outline-offset: 3px }
 .js-only { display: none }
@@ -67,8 +85,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 .picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px }
 .pick { padding: 5px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--back); color: var(--text); font-size: 14px; transition: border-color .15s, color .15s, background .15s }
 .pick:hover { border-color: var(--soft); color: var(--strong) }
-.pick[aria-pressed=true] { background: var(--strong); border-color: var(--strong); color: #fff }
-.do { padding: 8px 18px; border: 0; border-radius: 8px; background: var(--red); color: #fff; font-weight: 500 }
+.pick[aria-pressed=true] { background: var(--strong); border-color: var(--strong); color: var(--back) }
+.do { padding: 8px 18px; border: 0; border-radius: 8px; background: #c9402a; color: #fff; font-weight: 500 }
 .do:hover { background: #ad3422 }
 .do.plain { background: var(--back); color: var(--strong); box-shadow: inset 0 0 0 1px var(--line) }
 .do.plain:hover { box-shadow: inset 0 0 0 1px var(--soft) }
@@ -77,9 +95,9 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 .do:disabled { opacity: .45; cursor: default }
 .box > .code { padding: 0; border: 0; border-radius: 0 }
 .code button { all: unset; cursor: pointer; border-radius: 3px; box-shadow: 0 2px 0 -.5px var(--red); transition: background .15s; white-space: pre-wrap }
-.code button:hover { background: #fbeae7 }
+.code button:hover { background: var(--wash) }
 .code button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px }
-.code button[aria-pressed=true] { background: #fbeae7; color: var(--red); box-shadow: none }
+.code button[aria-pressed=true] { background: var(--wash); color: var(--red); box-shadow: none }
 .code button i { font-style: normal; text-decoration: line-through; opacity: .55 }
 .verdict { display: flex; gap: 14px; margin-top: 16px; min-height: 104px }
 .verdict svg { flex: none; width: 26px; height: 26px; margin-top: 1px }
@@ -94,21 +112,21 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 .note { min-height: 1.6em; color: var(--soft); font-size: 14px }
 .path { position: relative; margin: 6px 0 0; padding: 0; max-width: none; list-style: none }
 .path li { position: relative; display: flex; align-items: baseline; gap: 14px; margin: 0; padding: 9px 0 9px 34px; color: var(--soft); transition: color .2s }
-.path li::before { content: ""; position: absolute; left: 6px; top: 16px; width: 11px; height: 11px; border: 2px solid #c6cad1; border-radius: 50%; background: var(--back); z-index: 1; transition: all .2s }
+.path li::before { content: ""; position: absolute; left: 6px; top: 16px; width: 11px; height: 11px; border: 2px solid var(--dot); border-radius: 50%; background: var(--back); z-index: 1; transition: all .2s }
 .path li + li::after { content: ""; position: absolute; left: 11px; bottom: calc(100% - 16px); width: 2px; height: calc(100% - 11px); background: var(--line); transition: background .2s }
 .path .ok { color: var(--strong) }
 .path .ok::before { background: var(--strong); border-color: var(--strong) }
 .path .ok + li.ok::after, .path .ok + li.no::after { background: var(--strong) }
 .path .no { color: var(--red); font-weight: 500 }
-.path .no::before { background: var(--red); border-color: var(--red); box-shadow: 0 0 0 5px #fbeae7 }
+.path .no::before { background: var(--red); border-color: var(--red); box-shadow: 0 0 0 5px var(--wash) }
 .path small { margin-left: auto; font-weight: 400; white-space: nowrap }
 .bars { position: relative }
 .bar { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 14px; padding: 5px 0; color: var(--text); font-size: 15px }
 .bar > span:first-child { display: flex; align-items: center; gap: 10px; white-space: nowrap }
 .bar img { width: 20px; height: 20px }
 .track { display: flex; align-items: center; gap: 8px; min-width: 0; font-variant-numeric: tabular-nums }
-.fill { height: 18px; min-width: 2px; border-radius: 0 4px 4px 0; background: #b9bec7; transition: width .7s cubic-bezier(.2, .8, .2, 1) }
-.bar:hover .fill { background: #8d94a0 }
+.fill { height: 18px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--bar); transition: width .7s cubic-bezier(.2, .8, .2, 1) }
+.bar:hover .fill { background: var(--bar-over) }
 .bar.ours { color: var(--strong); font-weight: 500 }
 .bar.ours .fill, .bar.ours:hover .fill { background: var(--red) }
 .bar .times { color: var(--soft); font-size: 13px; font-weight: 400; opacity: 0; transition: opacity .15s }
@@ -130,7 +148,7 @@ figcaption { color: var(--soft); font-size: 13px; margin-bottom: 6px }
 input[type=range] { display: block; width: 100%; margin: 8px 0 0; accent-color: var(--red) }
 .wideplot { margin: 0 }
 #curve-plot { cursor: crosshair; touch-action: pan-y; user-select: none }
-.halo { paint-order: stroke; stroke: #fff; stroke-width: 4px }
+.halo { paint-order: stroke; stroke: var(--back); stroke-width: 4px }
 .copy { position: relative }
 .copy .pick { position: absolute; top: 12px; right: 12px }
 @media (max-width: 640px) { .box { padding: 16px } .slides { grid-template-columns: 1fr } .slides { gap: 16px } .bar { grid-template-columns: 134px 1fr; gap: 10px; font-size: 14px } .bar .times { display: none } .path small { display: none } .cells { grid-template-columns: repeat(12, 1fr) } .code { font-size: 12px } }
@@ -148,6 +166,7 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <a class="in-page" href="#proven">proven</a>
 <a href="https://github.com/fwmu/rat-sdk">github</a>
 <a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
 </nav></header>
 <main>
 <p class="intro">rat-sdk is a small library for writing Solana programs in <a href="https://github.com/anthropics/rattle">Rattle</a>.</p>
@@ -280,6 +299,7 @@ fn add(input: Input&lt;2&gt;) -&gt; Result&lt;(), u64&gt; {
 <a href="https://github.com/fwmu/rat-sdk" aria-label="GitHub" title="GitHub"><img src="logos/github.svg" alt="" width="32" height="32"></a></p>
 </main>
 <script type="application/json" id="data">{{DATA}}</script>
+<script src="theme.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
