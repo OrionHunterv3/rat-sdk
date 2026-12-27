@@ -1,7 +1,7 @@
 """Builds the website from the benchmark's results and the price of SOL in dollars:
 python3 site/build.py bench/results.json 57.36
 It also reads launchpad.json, from the same folder."""
-import datetime, hashlib, html, json, os, shutil, sys
+import datetime, hashlib, html, json, os, re, shutil, sys
 from pathlib import Path
 
 here = Path(__file__).parent
@@ -66,10 +66,39 @@ strict = table(
 attacks = min(r["attacks_refused"] for r in whole)
 measured = f' Measured at commit <a href="{REPO}/commit/{commit}">{commit[:7]}</a>.' if commit else ""
 
+# The staking rules as they ship. Each edit is one that CI makes, and the part it changes is a button.
+rules = (here.parent / "staking/src/rules.rt").read_text()
+check = (here.parent / ".github/workflows/check.yml").read_text()
+broken = re.findall(r"^ +broken (\w+) (\w+) '(.*?)'(?: '|$)", check, flags=re.M)
+assert len(broken) == len(re.findall(r"^ +broken \w+ \w+ ", check, flags=re.M))
+BREAKS = [  # function, the part that changes, what CI's edit starts with
+    ("may_stake", "!signed", "0,/if !signed/"),
+    ("may_stake", "lamports == 0 || ", "s/lamports == 0"),
+    ("may_stake", "lock < least_lock || ", "s/lock < least_lock"),
+    ("time_staked", "now.saturating_sub(since)", "s/now.saturating_sub"),
+    ("time_staked", "time < lock || ", "s/if time < lock || time < 0/"),
+    ("time_staked", "MOST_TIME as u64", "s/MOST_TIME as u64"),
+    ("reward", " + lock * bonus", "s/ + lock"),
+    ("reward", "time as u128 * lamports as u128", "s/time as u128"),
+    ("reward", "10_000_000_000_000", "s/as u128 "),
+]
+code = []
+for fn in ("may_stake", "time_staked", "reward"):
+    text = html.escape(re.search(rf"^pub fn {fn}\(.*?^}}", rules, flags=re.S | re.M)[0], quote=False)
+    for i, (where, part, edit) in enumerate(BREAKS):
+        if where == fn:
+            assert any(b[0] == "staking" and b[1] == fn and b[2].startswith(edit) for b in broken), f"CI doesn't make the edit {edit}"
+            part = html.escape(part, quote=False)
+            assert text.count(part) == 1, part
+            text = text.replace(part, f'<button type="button" data-break="{i}">{part}</button>')
+    code.append(text)
+WORDS = "zero one two three four five six seven eight nine ten eleven twelve".split()
+data = {"vaults": rows, "pads": pads, "price": price, "logos": {n: LOGO.get(n, f"logos/{n.lower()}.png") for n in LINK}, "broken": [b[:2] for b in broken]}
+
 today = datetime.date.today()
 rootbit = next((f'{r["open_bytes"]:,} and {r["deposit_bytes"]:,} bytes' for r in rows if "open_bytes" in r), "")
 page = (here / "page.html").read_text()
-for key, value in {"PRICE": f"${price:,.2f} on {today:%B} {today.day}, {today.year}", "ROOTBIT": rootbit, "RESULTS": results, "LAUNCHPAD": launchpad, "PAD_ATTACKS": str(min(r["attacks_refused"] for r in pads)), "STRICT": strict, "ATTACKS": str(attacks), "MEASURED": measured}.items():
+for key, value in {"PRICE": f"${price:,.2f} on {today:%B} {today.day}, {today.year}", "ROOTBIT": rootbit, "RESULTS": results, "LAUNCHPAD": launchpad, "PAD_ATTACKS": str(min(r["attacks_refused"] for r in pads)), "STRICT": strict, "ATTACKS": str(attacks), "MEASURED": measured, "RULES": "\n\n".join(code), "BREAKS": WORDS[len(BREAKS)], "BROKEN": str(len(broken)), "DATA": json.dumps(data).replace("<", "\\u003c")}.items():
     page = page.replace("{{" + key + "}}", value)
 assert "{{" not in page
 
@@ -79,6 +108,8 @@ shutil.copytree(here / "logos", out / "logos")
 for logo in ("logo.svg", "logo.png"):
     shutil.copy(here.parent / "assets" / logo, out / logo)
 (out / "index.html").write_text(page)
+for file in ("app.js", "card.png"):
+    shutil.copy(here / file, out / file)
 
 # The programs this build made, to download. Only CI has them.
 built = Path(sys.argv[1]).with_name("programs")

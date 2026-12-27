@@ -6,11 +6,21 @@
 <title>rat-sdk</title>
 <meta name="description" content="A small library for writing Solana programs in Rattle. Measured against Pinocchio, Quasar, Steel, solana-program and Anchor.">
 <meta property="og:title" content="rat-sdk">
-<meta property="og:description" content="A small library for writing Solana programs in Rattle.">
-<meta property="og:image" content="https://fwmu.github.io/rat-sdk/logo.png">
-<meta property="og:url" content="https://fwmu.github.io/rat-sdk/">
-<meta name="twitter:card" content="summary">
+<meta property="og:description" content="A small library for writing Solana programs in Rattle. Try to break our code, and see it refused.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="rat-sdk">
+<meta property="og:url" content="https://ratsdk.fun/">
+<meta property="og:image" content="https://ratsdk.fun/card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="rat-sdk: Don’t test it. Mathematically prove it.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@ratsdk">
+<meta name="twitter:title" content="rat-sdk">
+<meta name="twitter:description" content="A small library for writing Solana programs in Rattle. Try to break our code, and see it refused.">
+<meta name="twitter:image" content="https://ratsdk.fun/card.png">
+<link rel="canonical" href="https://ratsdk.fun/">
 <link rel="icon" href="logo.svg">
 <style>
 :root { color-scheme: only light; --back: #fff; --text: #3f4654; --strong: #0d1117; --soft: #6b7280; --line: #e6e8eb; --red: #c9402a }
@@ -48,15 +58,91 @@ li::marker { color: var(--soft) }
 .get { display: flex; align-items: center; gap: 16px; margin-top: 28px }
 .get a { display: flex }
 .get img { width: 32px; height: 32px; object-fit: contain }
+button, input { font: inherit }
+button { cursor: pointer }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--red); outline-offset: 3px }
+.js-only { display: none }
+.js .js-only { display: block }
+.box { border: 1px solid var(--line); border-radius: 12px; padding: 22px; margin: 18px 0 }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px }
+.pick { padding: 5px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--back); color: var(--text); font-size: 14px; transition: border-color .15s, color .15s, background .15s }
+.pick:hover { border-color: var(--soft); color: var(--strong) }
+.pick[aria-pressed=true] { background: var(--strong); border-color: var(--strong); color: #fff }
+.do { padding: 8px 18px; border: 0; border-radius: 8px; background: var(--red); color: #fff; font-weight: 500 }
+.do:hover { background: #ad3422 }
+.do.plain { background: var(--back); color: var(--strong); box-shadow: inset 0 0 0 1px var(--line) }
+.do.plain:hover { box-shadow: inset 0 0 0 1px var(--soft) }
+.do:disabled { opacity: .45; cursor: default }
+.box > .code { padding: 0; border: 0; border-radius: 0 }
+.code button { all: unset; cursor: pointer; border-radius: 3px; box-shadow: 0 2px 0 -.5px var(--red); transition: background .15s; white-space: pre-wrap }
+.code button:hover { background: #fbeae7 }
+.code button:focus-visible { outline: 2px solid var(--red); outline-offset: 2px }
+.code button[aria-pressed=true] { background: #fbeae7; color: var(--red); box-shadow: none }
+.code button i { font-style: normal; text-decoration: line-through; opacity: .55 }
+.verdict { display: flex; gap: 14px; margin-top: 16px; min-height: 104px }
+.verdict svg { flex: none; width: 26px; height: 26px; margin-top: 1px }
+.verdict p { margin: 0 }
+.verdict code { display: block; margin-top: 8px; color: var(--soft); font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere }
+.stamp { animation: stamp .28s cubic-bezier(.2, .9, .3, 1.2) }
+@keyframes stamp { from { transform: scale(1.7); opacity: 0 } }
+.cells { display: grid; grid-template-columns: repeat(17, 1fr); gap: 4px; margin: 14px 0 0; padding: 0; max-width: none; list-style: none }
+.cells li { height: 26px; margin: 0; border-radius: 4px; background: var(--line); transition: background .3s }
+.cells .on { background: var(--red) }
+.cells .on:hover { background: #8f2918 }
+.note { min-height: 1.6em; color: var(--soft); font-size: 14px }
+.path { position: relative; margin: 6px 0 0; padding: 0; max-width: none; list-style: none }
+.path li { position: relative; display: flex; align-items: baseline; gap: 14px; margin: 0; padding: 9px 0 9px 34px; color: var(--soft); transition: color .2s }
+.path li::before { content: ""; position: absolute; left: 6px; top: 16px; width: 11px; height: 11px; border: 2px solid #c6cad1; border-radius: 50%; background: var(--back); z-index: 1; transition: all .2s }
+.path li + li::after { content: ""; position: absolute; left: 11px; bottom: calc(100% - 16px); width: 2px; height: calc(100% - 11px); background: var(--line); transition: background .2s }
+.path .ok { color: var(--strong) }
+.path .ok::before { background: var(--strong); border-color: var(--strong) }
+.path .ok + li.ok::after, .path .ok + li.no::after { background: var(--strong) }
+.path .no { color: var(--red); font-weight: 500 }
+.path .no::before { background: var(--red); border-color: var(--red); box-shadow: 0 0 0 5px #fbeae7 }
+.path small { margin-left: auto; font-weight: 400; white-space: nowrap }
+.bars { position: relative }
+.bar { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 14px; padding: 5px 0; color: var(--text); font-size: 15px }
+.bar > span:first-child { display: flex; align-items: center; gap: 10px; white-space: nowrap }
+.bar img { width: 20px; height: 20px }
+.track { display: flex; align-items: center; gap: 8px; min-width: 0; font-variant-numeric: tabular-nums }
+.fill { height: 18px; min-width: 2px; border-radius: 0 4px 4px 0; background: #b9bec7; transition: width .7s cubic-bezier(.2, .8, .2, 1) }
+.bar:hover .fill { background: #8d94a0 }
+.bar.ours { color: var(--strong); font-weight: 500 }
+.bar.ours .fill, .bar.ours:hover .fill { background: var(--red) }
+.bar .times { color: var(--soft); font-size: 13px; font-weight: 400; opacity: 0; transition: opacity .15s }
+.bar:hover .times { opacity: 1 }
+details { margin: 14px 0 }
+summary { color: var(--soft); font-size: 14px; cursor: pointer }
+summary:hover { color: var(--strong) }
+.plots { display: grid; grid-template-columns: 1fr 1fr; gap: 26px }
+.plot { margin: 0; min-width: 0 }
+figcaption { color: var(--soft); font-size: 13px; margin-bottom: 6px }
+.plot svg, .wideplot svg { display: block; width: 100%; height: auto; overflow: visible }
+.plot text, .wideplot text { fill: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums }
+.facts { display: flex; flex-wrap: wrap; gap: 10px 34px; margin: 18px 0 0 }
+.facts div { min-width: 92px }
+.facts dt { color: var(--soft); font-size: 13px }
+.facts dd { margin: 0; color: var(--strong); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 18px }
+.slides { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-bottom: 20px }
+.slides label { color: var(--soft); font-size: 13px }
+.slides output { float: right; color: var(--strong); font-variant-numeric: tabular-nums }
+input[type=range] { display: block; width: 100%; margin: 8px 0 0; accent-color: var(--red) }
+.wideplot { margin: 0 }
+.copy { position: relative }
+.copy .pick { position: absolute; top: 12px; right: 12px }
+@media (max-width: 640px) { .box { padding: 16px } .plots, .slides { grid-template-columns: 1fr } .slides { gap: 16px } .bar { grid-template-columns: 134px 1fr; gap: 10px; font-size: 14px } .bar .times { display: none } .path small { display: none } .cells { grid-template-columns: repeat(12, 1fr) } .code { font-size: 12px } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }
 pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; color: var(--strong); font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
 @media (max-width: 560px) { nav { gap: 16px } main { padding-top: 40px } .intro { font-size: 18px } h2 { margin-top: 48px } nav .in-page { display: none } table { font-size: 14px } thead th { font-size: 12px } th, td { padding-left: 12px } th:first-child { position: sticky; left: 0; background: var(--back) } tbody th div { gap: 8px } img { width: 20px; height: 20px } td + td + td { padding-left: 10px } table small { display: none } pre { font-size: 12px; padding: 14px } }
 </style>
 </head>
 <body>
+<script>document.documentElement.classList.add("js")</script>
 <header><nav>
 <a class="home" href="./"><img src="logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a class="in-page" href="#break">break it</a>
 <a class="in-page" href="#results">results</a>
-<a class="in-page" href="#launchpad">launchpad</a>
 <a class="in-page" href="#proven">proven</a>
 <a href="https://github.com/fwmu/rat-sdk">github</a>
 <a href="https://x.com/ratsdk">x</a>
@@ -65,15 +151,70 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <p class="intro">rat-sdk is a small library for writing Solana programs in <a href="https://github.com/anthropics/rattle">Rattle</a>.</p>
 <p class="intro">Don’t test it. Mathematically prove it.</p>
 
+<div class="js-only"><h2 id="break">Try to break it</h2>
+<p>This is the code that our staking program runs. Pick any underlined part to break it, and see what Rattle said when CI made the same change, shortened.</p>
+<div class="box">
+<pre class="code"><code>{{RULES}}</code></pre>
+<div class="js-only"><div class="verdict" id="verdict" aria-live="polite"></div></div>
+</div>
+<div class="js-only">
+<p>CI breaks our code on purpose in {{BROKEN}} ways on each push, and Rattle has to refuse every one before this site is updated. Each square is one of them.</p>
+<ul class="cells" id="cells"></ul>
+<p class="note" id="cell-note"></p>
+</div>
+
+<h2 id="call">What a bad call runs into</h2>
+<p>A withdrawal from our SOL vault goes through these main checks in order, and stops at the first one that fails.</p>
+<div class="box">
+<div class="js-only"><div class="picks" id="calls"></div></div>
+<ol class="path" id="path">
+<li>No account is there twice<small>proven</small></li>
+<li>The user signed<small>proven</small></li>
+<li>Our program holds the vault<small>proven</small></li>
+<li>The vault belongs to the user<small>proven</small></li>
+<li>The vault has enough in it<small>proven</small></li>
+<li>The SOL moves<small>tested</small></li>
+</ol>
+<p class="note" id="call-note" aria-live="polite">Each check is proven by itself. That they run in this order is tested.</p>
+</div>
+
 <h2 id="results">Results</h2>
-{{RESULTS}}
-<p>The same small SOL vault in each framework. Open, deposit and withdraw are in compute units. Lower is better, and the lowest is in red. Dollars are at a SOL price of {{PRICE}}.</p>
+<div class="js-only"><div class="picks" id="vault-picks"></div><div class="bars" id="vault-bars"></div></div>
+<details open><summary>All the numbers</summary>{{RESULTS}}</details>
+<p>The same small SOL vault in each framework. Open, deposit and withdraw are in compute units. Lower is better. In the table, the lowest is in red. Dollars are at a SOL price of {{PRICE}}.</p>
 <p>Rootbit is a language of its own. We found no way for it to take part of the SOL straight out of its own account, as the other vaults do. A slower design that asks the System program to send it might work, but we haven’t built one. Its open and deposit are two separate programs, of {{ROOTBIT}}, so together they are smaller than ours. It also has <a href="https://github.com/SrMessiSOL/rootbit/tree/main/compare">a benchmark of 14 finance calculations</a>, which we haven’t run rat-sdk on.</p>
 
 <h2 id="launchpad">A bonding curve launchpad</h2>
-{{LAUNCHPAD}}
+<div class="js-only"><div class="picks" id="pad-picks"></div><div class="bars" id="pad-bars"></div></div>
+<details open><summary>All the numbers</summary>{{LAUNCHPAD}}</details>
 <p>A bigger test, like pump.fun: anyone can create a coin, then buy and sell it against a curve. All of them share the same price rules, and each refused the same {{PAD_ATTACKS}} attacks. Creating costs Anchor more partly because it finds the addresses and rent itself, which the others leave to the caller.</p>
 <p>rat-sdk and Pinocchio are close enough here to call it a tie. rat-sdk also refuses repeated accounts, which costs it a few units. The launchpad’s price rules are proven. The rest of it is only tested.</p>
+
+<div class="js-only">
+<h2 id="curve">Trade on the curve</h2>
+<p>Rattle proved that no trade can lower the curve’s SOL times its tokens. Rounding always goes to the curve, so it creeps up instead. This is a copy of the price rules in JavaScript, with no real money.</p>
+<div class="box">
+<div class="plots">
+<figure class="plot"><figcaption>SOL in the curve, by tokens sold</figcaption><div id="curve-plot"></div></figure>
+<figure class="plot"><figcaption>How far SOL × tokens has grown, in parts per trillion</figcaption><div id="grow-plot"></div></figure>
+</div>
+<dl class="facts" id="curve-facts"></dl>
+<div class="row"><button type="button" class="do" id="buy">Buy 20M</button><button type="button" class="do plain" id="sell">Sell 20M</button><button type="button" class="do plain" id="many">300 random trades</button><button type="button" class="do plain" id="again">Start over</button></div>
+<p class="note" id="curve-note" aria-live="polite"></p>
+</div>
+
+<h2 id="stake">Take a stake out early</h2>
+<p>You can’t. Move the time and see what the staking rules answer. The pool here pays about 1 coin a day for each SOL, and 20% more for the days that were locked.</p>
+<div class="box">
+<div class="slides">
+<label>Staked<output id="sol-out"></output><input type="range" id="sol" min="1" max="100" value="10"></label>
+<label>Locked for<output id="lock-out"></output><input type="range" id="lock" min="1" max="365" value="90"></label>
+<label>Time passed<output id="time-out"></output><input type="range" id="time" min="0" max="400" value="45"></label>
+</div>
+<figure class="wideplot"><figcaption>What unstaking pays, in coins, by day</figcaption><div id="stake-plot"></div></figure>
+<div class="verdict" id="stake-verdict" aria-live="polite" style="min-height:58px"></div>
+</div>
+</div>
 
 <h2>Accounts you didn’t ask for</h2>
 {{STRICT}}
@@ -87,6 +228,7 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <li>Our vault’s money rules never allow more than the balance out, and the balance afterwards is exact.</li>
 <li>Our launchpad’s price rules never let a trade lower the curve’s SOL times its tokens, and a sale never takes it below the SOL it started with.</li>
 <li>Our escrow’s checks never let a taker pay more or get less than they agreed to, or take an offer after its time is up.</li>
+<li>Our staking program’s time check never passes before the lock is over, and its reward math is exact and can’t overflow.</li>
 <li>Token-2022 coins are refused if any extension does more than describe the coin.</li>
 </ul>
 
@@ -105,7 +247,7 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <p>The SOL to deploy is worked out from the program’s size. You get most of it back if you close the program.</p>
 
 <h2>Try it</h2>
-<pre><code>#![dialect(Rust)]
+<div class="copy"><pre id="sample"><code>#![dialect(Rust)]
 #![targets("x86_64-linux")]
 use rat_sdk::{instructions, refuse, same, state, state::State, system, Address, Input, U64};
 
@@ -133,10 +275,12 @@ fn add(input: Input&lt;2&gt;) -&gt; Result&lt;(), u64&gt; {
     if !user.is_signer() || !same(&amp;c.owner, user.key()) { return Err(refuse(10)); }
     c.count.set(c.count.get() + 1);
     Ok(())
-}</code></pre>
+}</code></pre><button type="button" class="pick js-only" id="copy">Copy</button></div>
 <p class="get">Get it from <a href="https://www.npmjs.com/package/rat-sdk" aria-label="npm" title="npm"><img src="logos/npm.svg" alt="" width="32" height="32"></a>
 <a href="https://crates.io/crates/rat-sdk" aria-label="crates.io" title="crates.io"><img src="logos/crates.png" alt="" width="32" height="32"></a>
 <a href="https://github.com/fwmu/rat-sdk" aria-label="GitHub" title="GitHub"><img src="logos/github.svg" alt="" width="32" height="32"></a></p>
 </main>
+<script type="application/json" id="data">{{DATA}}</script>
+<script src="app.js"></script>
 </body>
 </html>
