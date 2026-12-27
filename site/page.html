@@ -72,6 +72,8 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 .do:hover { background: #ad3422 }
 .do.plain { background: var(--back); color: var(--strong); box-shadow: inset 0 0 0 1px var(--line) }
 .do.plain:hover { box-shadow: inset 0 0 0 1px var(--soft) }
+#buy { background: #077a6d }
+#buy:hover { background: #056359 }
 .do:disabled { opacity: .45; cursor: default }
 .box > .code { padding: 0; border: 0; border-radius: 0 }
 .code button { all: unset; cursor: pointer; border-radius: 3px; box-shadow: 0 2px 0 -.5px var(--red); transition: background .15s; white-space: pre-wrap }
@@ -114,11 +116,9 @@ button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px 
 details { margin: 14px 0 }
 summary { color: var(--soft); font-size: 14px; cursor: pointer }
 summary:hover { color: var(--strong) }
-.plots { display: grid; grid-template-columns: 1fr 1fr; gap: 26px }
-.plot { margin: 0; min-width: 0 }
 figcaption { color: var(--soft); font-size: 13px; margin-bottom: 6px }
-.plot svg, .wideplot svg { display: block; width: 100%; height: auto; overflow: visible }
-.plot text, .wideplot text { fill: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums }
+.wideplot svg { display: block; width: 100%; height: auto; overflow: visible }
+.wideplot text { fill: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums }
 .facts { display: flex; flex-wrap: wrap; gap: 10px 34px; margin: 18px 0 0 }
 .facts div { min-width: 92px }
 .facts dt { color: var(--soft); font-size: 13px }
@@ -129,9 +129,11 @@ figcaption { color: var(--soft); font-size: 13px; margin-bottom: 6px }
 .slides output { float: right; color: var(--strong); font-variant-numeric: tabular-nums }
 input[type=range] { display: block; width: 100%; margin: 8px 0 0; accent-color: var(--red) }
 .wideplot { margin: 0 }
+#curve-plot { cursor: crosshair; touch-action: pan-y; user-select: none }
+.halo { paint-order: stroke; stroke: #fff; stroke-width: 4px }
 .copy { position: relative }
 .copy .pick { position: absolute; top: 12px; right: 12px }
-@media (max-width: 640px) { .box { padding: 16px } .plots, .slides { grid-template-columns: 1fr } .slides { gap: 16px } .bar { grid-template-columns: 134px 1fr; gap: 10px; font-size: 14px } .bar .times { display: none } .path small { display: none } .cells { grid-template-columns: repeat(12, 1fr) } .code { font-size: 12px } }
+@media (max-width: 640px) { .box { padding: 16px } .slides { grid-template-columns: 1fr } .slides { gap: 16px } .bar { grid-template-columns: 134px 1fr; gap: 10px; font-size: 14px } .bar .times { display: none } .path small { display: none } .cells { grid-template-columns: repeat(12, 1fr) } .code { font-size: 12px } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }
 pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; color: var(--strong); font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
 @media (max-width: 560px) { nav { gap: 16px } main { padding-top: 40px } .intro { font-size: 18px } h2 { margin-top: 48px } nav .in-page { display: none } table { font-size: 14px } thead th { font-size: 12px } th, td { padding-left: 12px } th:first-child { position: sticky; left: 0; background: var(--back) } tbody th div { gap: 8px } img { width: 20px; height: 20px } td + td + td { padding-left: 10px } table small { display: none } pre { font-size: 12px; padding: 14px } }
@@ -194,12 +196,9 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <h2 id="curve">Trade on the curve</h2>
 <p>Rattle proved that no trade can lower the curve’s SOL times its tokens. Rounding always goes to the curve, so it creeps up instead. This is a copy of the price rules in JavaScript, with no real money.</p>
 <div class="box">
-<div class="plots">
-<figure class="plot"><figcaption>SOL in the curve, by tokens sold</figcaption><div id="curve-plot"></div></figure>
-<figure class="plot"><figcaption>How far SOL × tokens has grown, in parts per trillion</figcaption><div id="grow-plot"></div></figure>
-</div>
+<figure class="wideplot"><figcaption>SOL for a million tokens. Each candle is 5 trades.</figcaption><div id="curve-plot"></div></figure>
 <dl class="facts" id="curve-facts"></dl>
-<div class="row"><button type="button" class="do" id="buy">Buy 20M</button><button type="button" class="do plain" id="sell">Sell 20M</button><button type="button" class="do plain" id="many">300 random trades</button><button type="button" class="do plain" id="again">Start over</button></div>
+<div class="row"><button type="button" class="do" id="buy">Buy 20M</button><button type="button" class="do" id="sell">Sell 20M</button><button type="button" class="do plain" id="many">300 random trades</button><button type="button" class="do plain" id="again">Start over</button></div>
 <p class="note" id="curve-note" aria-live="polite"></p>
 </div>
 

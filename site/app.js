@@ -151,37 +151,74 @@ const K = START_SOL * START_TOKENS, M = 1_000_000_000_000n; // one million token
 const grown = (c) => Number(((c.sol * c.tokens - K) * 1_000_000_000_000_000n) / K) / 1000;
 const svg = (w, h, inside) => `<svg viewBox="0 0 ${w} ${h}" role="img">${inside}</svg>`;
 const sold = (c) => Number(START_TOKENS - c.tokens) / 1e12, inSol = (n) => Number(n) / 1e9;
-const TOP = 793.1, W = 370, H = 200, x0 = 34, y0 = 172;
-const cx = (m) => x0 + (m / TOP) * (W - x0 - 8), cy = (s) => y0 - (s / 90) * 156;
-const shape = Array.from({ length: 80 }, (_, i) => (i / 79) * TOP).map((m) => [m, (30 * m) / (1073 - m)]);
 const trace = (points) => points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
-let curve, history, trades, falls, running = 0;
+const priceOf = (c) => inSol(c.sol) / (Number(c.tokens) / 1e12); // SOL for a million tokens
+const PER = 5, SHOWN = 60, UP = "#089981", DOWN = "#c9402a";
+let curve, candles, trades, falls, running = 0, mood = 0, over = null;
+const nice = (span) => { const p = 10 ** Math.floor(Math.log10(span)); return [1, 2, 5, 10].map((n) => n * p).find((n) => span / n <= 5); };
 function drawCurve() {
-  const m = sold(curve), s = inSol(curve.sol) - 30;
-  const under = shape.filter(([a]) => a < m).concat([[m, s]]).map(([a, b]) => [cx(a), cy(b)]);
-  const ticks = [0, 40, 80].map((v) => `<line x1="${x0}" x2="${W - 8}" y1="${cy(v)}" y2="${cy(v)}" stroke="#e6e8eb"/><text x="${x0 - 8}" y="${cy(v) + 4}" text-anchor="end">${v}</text>`).join("")
-    + [0, 400, 793].map((v) => `<text x="${cx(v)}" y="${y0 + 20}" text-anchor="${v === 793 ? "end" : "middle"}">${v ? v + "M" : 0}</text>`).join("");
-  $("curve-plot").innerHTML = svg(W, H, ticks + `<path d="${trace(under)}L${cx(m)} ${y0}L${x0} ${y0}Z" fill="#c9402a" opacity=".1"/><path d="${trace(shape.map(([a, b]) => [cx(a), cy(b)]))}" fill="none" stroke="#c6cad1" stroke-width="2"/><path d="${trace(under)}" fill="none" stroke="#c9402a" stroke-width="2"/><circle cx="${cx(m)}" cy="${cy(s)}" r="6" fill="#c9402a" stroke="#fff" stroke-width="2"/>`);
-  const most = Math.max(100, history[history.length - 1]) * 1.08, step = [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000].find((n) => most / n <= 5) || 250000;
-  const gx = (i) => 44 + (i / Math.max(10, history.length - 1)) * (W - 56), gy = (v) => y0 - (v / most) * 156;
-  let lines = "";
-  for (let v = 0; v <= most; v += step) lines += `<line x1="44" x2="${W - 8}" y1="${gy(v)}" y2="${gy(v)}" stroke="#e6e8eb"/><text x="36" y="${gy(v) + 4}" text-anchor="end">${v.toLocaleString("en-US")}</text>`;
-  const n = history.length - 1;
-  $("grow-plot").innerHTML = svg(W, H, lines + `<text x="${W - 8}" y="${y0 + 20}" text-anchor="end">${n} trade${n === 1 ? "" : "s"}</text><path d="${trace(history.map((v, i) => [gx(i), gy(v)]))}" fill="none" stroke="#c9402a" stroke-width="2" stroke-linejoin="round"/><circle cx="${gx(n)}" cy="${gy(history[n])}" r="5" fill="#c9402a" stroke="#fff" stroke-width="2"/>`);
-  $("curve-facts").replaceChildren(...[["SOL in", s.toFixed(3)], ["Tokens sold", m.toFixed(1) + "M"], ["Trades", trades], ["Times it fell", falls]].map(([k, v]) => make("div", {}, make("dt", { textContent: k }), make("dd", { textContent: v }))));
+  const narrow = innerWidth < 640, w = narrow ? 370 : 780, h = 400, right = w - 58;
+  const seen = candles.slice(-(narrow ? 34 : SHOWN)), slot = right / Math.max(seen.length + 1, narrow ? 22 : 34);
+  const x = (i) => (i + 0.5) * slot + 2, thick = Math.max(2, slot * 0.64);
+  const low = Math.min(...seen.map((c) => c.low)), high = Math.max(...seen.map((c) => c.high));
+  const room = Math.max((high - low) * 0.08, high * 0.01), bottom = low - room, span = high + room - bottom;
+  const y = (v) => 232 - ((v - bottom) / span) * 200;
+  let out = "";
+  const step = nice(span), digits = Math.max(3, -Math.floor(Math.log10(step)));
+  for (let n = Math.ceil(bottom / step); n * step <= bottom + span; n++) out += `<line x1="0" x2="${right}" y1="${y(n * step)}" y2="${y(n * step)}" stroke="#eef0f2"/>${Math.abs(y(n * step) - y(seen[seen.length - 1].close)) < 17 ? "" : `<text x="${right + 8}" y="${y(n * step) + 4}">${(n * step).toFixed(digits)}</text>`}`;
+  const every = narrow ? 8 : 10;
+  seen.forEach((c, i) => { if (c.n % every === 0) out += `<line x1="${x(i)}" x2="${x(i)}" y1="32" y2="372" stroke="#eef0f2"/><text x="${x(i)}" y="391" text-anchor="middle">${c.n * PER}</text>`; });
+  const most = Math.max(...seen.map((c) => c.volume), 1e-9);
+  seen.forEach((c, i) => {
+    const color = c.close >= c.open ? UP : DOWN, top = y(Math.max(c.open, c.close)), tall = Math.max(1.5, Math.abs(y(c.open) - y(c.close)));
+    const v = (c.volume / most) * 38;
+    out += `<line x1="${x(i)}" x2="${x(i)}" y1="${y(c.high)}" y2="${y(c.low)}" stroke="${color}"/><rect x="${x(i) - thick / 2}" y="${top}" width="${thick}" height="${tall}" fill="${color}"/><rect x="${x(i) - thick / 2}" y="${286 - v}" width="${thick}" height="${v}" fill="${color}" opacity=".32"/>`;
+  });
+  // What is proven, as an indicator under the price.
+  const k = seen.map((c) => c.grown), k0 = k[0], k1 = Math.max(k[k.length - 1], k0 + 1), ky = (v) => 366 - ((v - k0) / (k1 - k0)) * 42;
+  const last = seen[seen.length - 1], color = last.close >= last.open ? UP : DOWN;
+  out += `<line x1="0" x2="${w}" y1="296" y2="296" stroke="#e6e8eb"/><line x1="0" x2="${w}" y1="372" y2="372" stroke="#e6e8eb"/><line x1="${right}" x2="${right}" y1="26" y2="372" stroke="#e6e8eb"/>
+<path d="${trace(k.map((v, i) => [x(i), ky(v)]))}" fill="none" stroke="#0d1117" stroke-width="1.75" stroke-linejoin="round"/><circle cx="${x(k.length - 1)}" cy="${ky(k[k.length - 1])}" r="3" fill="#0d1117"/>
+<text x="${right + 8}" y="${ky(k[k.length - 1]) + 4}">+${Math.round(k[k.length - 1]).toLocaleString("en-US")}</text>
+<line x1="0" x2="${right}" y1="${y(last.close)}" y2="${y(last.close)}" stroke="${color}" stroke-dasharray="2 3"/><rect x="${right}" y="${y(last.close) - 10}" width="58" height="20" rx="3" fill="${color}"/><text x="${right + 8}" y="${y(last.close) + 4}" style="fill:#fff">${last.close.toFixed(4)}</text>`;
+  const at = over && Math.max(0, Math.min(seen.length - 1, Math.round((over[0] * w - 2) / slot - 0.5)));
+  const c = over ? seen[at] : last;
+  if (over) {
+    const cy = over[1] * h;
+    out += `<g stroke="#8d94a0" stroke-dasharray="4 4"><line x1="${x(at)}" x2="${x(at)}" y1="26" y2="372"/>${cy > 26 && cy < 372 ? `<line x1="0" x2="${right}" y1="${cy}" y2="${cy}"/>` : ""}</g>`;
+    if (cy > 32 && cy < 232) out += `<rect x="${right}" y="${cy - 10}" width="58" height="20" rx="3" fill="#0d1117"/><text x="${right + 8}" y="${cy + 4}" style="fill:#fff">${(bottom + ((232 - cy) / 200) * span).toFixed(4)}</text>`;
+  }
+  const tone = c.close >= c.open ? UP : DOWN, move = (c.close / c.open - 1) * 100;
+  const part = (name, v) => `<tspan dx="8">${name}</tspan> <tspan style="fill:${tone}">${v}</tspan>`;
+  out += `<text x="0" y="14">${part("O", c.open.toFixed(4)).replace(' dx="8"', "")}${part("H", c.high.toFixed(4))}${part("L", c.low.toFixed(4))}${part("C", c.close.toFixed(4))}${narrow ? "" : part("", `${move >= 0 ? "+" : ""}${move.toFixed(2)}%`) + part("Vol", c.volume.toFixed(2) + " SOL")}</text>`;
+  out += `<text x="0" y="312" class="halo">SOL × tokens${narrow ? "" : ", in parts per trillion above its start"}</text>`;
+  $("curve-plot").innerHTML = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Candles of the price on the curve, with volume, and SOL times tokens below">${out}</svg>`;
+  $("curve-facts").replaceChildren(...[["Price", last.close.toFixed(4)], ["SOL in", (inSol(curve.sol) - 30).toFixed(3)], ["Tokens sold", sold(curve).toFixed(1) + "M"], ["Trades", trades], ["Times SOL × tokens fell", falls]].map(([k, v]) => make("div", {}, make("dt", { textContent: k }), make("dd", { textContent: v }))));
   $("buy").disabled = $("sell").disabled = running > 0;
 }
+$("curve-plot").onpointermove = $("curve-plot").onpointerdown = (e) => {
+  const box = $("curve-plot").getBoundingClientRect();
+  over = [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
+  drawCurve();
+};
+$("curve-plot").onpointerleave = () => { over = null; drawCurve(); };
+addEventListener("resize", () => drawCurve());
 function trade(side, amount) {
   const t = side(curve, amount);
   if (!t) return null;
   if (t.sol * t.tokens < curve.sol * curve.tokens) falls++;
+  let c = candles[candles.length - 1];
+  if (c.count === PER) candles.push(c = { n: c.n + 1, open: c.close, high: c.close, low: c.close, close: c.close, volume: 0, count: 0, grown: c.grown });
   curve = t; trades++;
-  history.push(grown(t));
+  c.close = priceOf(t); c.high = Math.max(c.high, c.close); c.low = Math.min(c.low, c.close);
+  c.volume += inSol(t.moved); c.count++; c.grown = grown(t);
   return t;
 }
 function reset() {
-  running = 0; trades = 0; falls = 0; history = [0];
+  running = 0; trades = 0; falls = 0; mood = 0;
   curve = { sol: START_SOL, tokens: START_TOKENS };
+  const p = priceOf(curve);
+  candles = [{ n: 0, open: p, high: p, low: p, close: p, volume: 0, count: 0, grown: 0 }];
   $("curve-note").textContent = "";
   drawCurve();
 }
@@ -199,17 +236,19 @@ $("many").onclick = () => {
   $("curve-note").textContent = "";
   const go = () => {
     if (!running) return;
-    for (let i = 0; i < (calm ? 300 : 3) && running; ) {
-      const side = Math.random() < 0.54 ? buy : sell;
+    for (let i = 0; i < (calm ? 300 : 2) && running; ) {
+      mood = mood * 0.97 + (Math.random() - 0.5) * 0.14; // so that it has runs and dips
+      const side = Math.random() < 0.53 + mood ? buy : sell;
       if (trade(side, BigInt(1 + Math.floor(Math.random() * 40e12)))) { i++; running--; }
     }
-    if (!running) $("curve-note").textContent = falls ? "It fell. That should be impossible, so please tell us." : "300 more trades, and it never fell.";
+    if (!running) $("curve-note").textContent = falls ? "SOL × tokens fell. That should be impossible, so please tell us." : "300 more trades. The price went up and down, but SOL × tokens never fell.";
     drawCurve();
     if (running) requestAnimationFrame(go);
   };
   go();
 };
 reset();
+once($("curve-plot"), () => { if (!trades) $("many").onclick(); });
 
 // ---- The stake, as in staking/src/rules.rt
 const DAY = 86_400n, RATE = 12n, BONUS = 2_000n; // 12 units a second is 1.0368 coins a day
