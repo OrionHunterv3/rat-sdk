@@ -1,0 +1,57 @@
+# Builds Rattle's compiler from Anthropic's source, and compares it with the prebuilt one that check.yml uses.
+name: compiler
+on:
+  workflow_dispatch:
+  push:
+    branches: [own-build]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+      COMPILER: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0
+    steps:
+      - name: Free some disk, and add swap
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache
+          sudo swapoff -a
+          sudo fallocate -l 24G /swap && sudo chmod 600 /swap && sudo mkswap /swap > /dev/null && sudo swapon /swap
+          grep -m1 'model name' /proc/cpuinfo; grep -q avx2 /proc/cpuinfo; nproc; free -g; df -h /
+      - name: Get Anthropic's source, and nothing else
+        run: |
+          git init -q rattle && cd rattle
+          git fetch -q --depth 1 https://github.com/anthropics/rattle "$COMMIT"
+          git checkout -q FETCH_HEAD
+          [ "$(git rev-parse HEAD)" = "$COMMIT" ]
+      - run: cd rattle/antt && (rustup toolchain install || rustup show) && rustup target add x86_64-unknown-linux-musl && rustc --version
+      - name: Bootstrap
+        timeout-minutes: 345
+        run: |
+          (while sleep 300; do echo "$(date +%H:%M) $(free -m | awk '/Mem/ { print "memory", $3 } /Swap/ { print "swap", $3 }' | xargs) disk $(df --output=avail -BG / | tail -1)"; done) &
+          trap "kill $!" EXIT
+          rattle/rattle/bootstrap.sh 2>&1 | while IFS= read -r line; do echo "$(date +%H:%M) $line"; done
+      - name: The compiler that we built
+        run: |
+          sha256sum rattle/rattle/build/rattle
+          echo "$COMPILER  rattle/rattle/build/rattle" | sha256sum -c
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rattle
+          path: rattle/rattle/build/rattle
+          if-no-files-found: ignore
+      # A run that is stopped goes on from here.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: stage1
+          path: rattle/rattle/build/stage1
+          include-hidden-files: true
+          retention-days: 3
+          if-no-files-found: ignore
