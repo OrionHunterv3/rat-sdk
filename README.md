@@ -182,7 +182,7 @@ CI also breaks this code on purpose in thirty-four ways and checks that Rattle r
 - **`instructions!`, `state!`, `Args` and `close`.** They are tested, also under Miri. The clock, rent, logs, addresses and token functions are checked against LiteSVM's own answers.
 - **How the vaults, the escrow and the staking program use their checks**, such as running them in the right order, and all of the token vault's own checks. For the launchpad, everything but its price rules: who may trade, and moving the SOL and tokens. These are tested against attacks in [`bench`](bench/src).
 - **The Solana bytecode.** `rat-build` and Solana's Rust compiler make the programs, and no proof here covers them.
-- **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash.
+- **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash. [You can use your own](#check-the-proofs-with-your-own-compiler).
 
 ## Run it
 
@@ -199,4 +199,26 @@ for f in rat pinocchio anchor; do (cd launchpad/$f && cargo build-sbf --arch v3 
 (cd rat-build && cargo test)
 ```
 
-The proofs need x86-64 Linux with 16 GB of memory. [The workflow](.github/workflows/check.yml) has the steps.
+### Check the proofs with your own compiler
+
+A proof is only as good as the compiler that checks it, and CI uses [one that someone else built](https://github.com/Decryptu/rattle-prebuilt). To trust only [Anthropic's source](https://github.com/anthropics/rattle), build it yourself. You need x86-64 Linux with AVX2, 32 GB of memory, gcc, [rustup](https://rustup.rs) and [Bazelisk](https://bazel.build/install/bazelisk) installed as `bazel`. Rattle's authors say that the build takes four to six hours on 12 cores.
+
+From the root of this repository:
+
+```sh
+git clone https://github.com/anthropics/rattle .rattle/rattle
+git -C .rattle/rattle checkout 3237c1496bb7566637d2bacf51c67d8c984d4e56
+(cd .rattle/rattle/antt && rustup target add x86_64-unknown-linux-musl)
+.rattle/rattle/rattle/bootstrap.sh
+```
+
+The proofs use whatever compiler is in `.rattle/rattle/rattle/build/rattle`, so nothing else has to change. The proofs themselves need 16 GB:
+
+```sh
+python3 proofs/same.py  # The proven code is the code that ships.
+(cd proofs && bazel build //rules //walk //checks //curve //swap //staking //extensions //escrow)
+```
+
+[The workflow](.github/workflows/check.yml) also has the thirty-four ways to break them.
+
+To compare your compiler with the one in CI, run `sha256sum .rattle/rattle/rattle/build/rattle`. CI's is `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`. **We haven't built one from source to compare yet**, so if you do, please [tell us](https://github.com/fwmu/rat-sdk/issues) what you get. CI does check that the rest of that download matches Anthropic's source at the same commit.
