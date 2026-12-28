@@ -159,10 +159,9 @@ jobs:
           export GIT_DIR=/tmp/official/.git GIT_WORK_TREE=$GITHUB_WORKSPACE/.rattle/rattle
           cd "$GIT_WORK_TREE" && git read-tree "$COMMIT"
           git diff --stat --exit-code
-          echo "Files that aren't in the source:"
-          git ls-files --others --exclude-standard
-          echo "Ignored ones, by folder:"
-          git ls-files --others --ignored --exclude-standard --directory
+          added=$(git ls-files --others --exclude-standard; git ls-files --others --ignored --exclude-standard --directory)
+          echo "The archive adds:" $added
+          [ "$(echo $added)" = "BOOTSTRAPPED.txt rattle/build/" ]
       - name: Rattle's compiler accepts the library and every program
         run: |
           copy() { cp -rL $2 proofs/programs/$1/src; }

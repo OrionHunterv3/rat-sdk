@@ -221,4 +221,4 @@ python3 proofs/same.py  # The proven code is the code that ships.
 
 [The workflow](.github/workflows/check.yml) also has the thirty-four ways to break them.
 
-To compare your compiler with the one in CI, run `sha256sum .rattle/rattle/rattle/build/rattle`. CI's is `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`. **We haven't built one from source to compare yet**, so if you do, please [tell us](https://github.com/fwmu/rat-sdk/issues) what you get. CI does check that the rest of that download matches Anthropic's source at the same commit.
+To compare your compiler with the one in CI, run `sha256sum .rattle/rattle/rattle/build/rattle`. CI's is `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`. **We haven't built one from source to compare yet**, so if you do, please [tell us](https://github.com/fwmu/rat-sdk/issues) what you get. CI does check that the source in that download is the same as Anthropic's at that commit, and that only `BOOTSTRAPPED.txt` and `rattle/build` are added.
