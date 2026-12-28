@@ -182,7 +182,7 @@ CI also breaks this code on purpose in thirty-four ways and checks that Rattle r
 - **`instructions!`, `state!`, `Args` and `close`.** They are tested, also under Miri. The clock, rent, logs, addresses and token functions are checked against LiteSVM's own answers.
 - **How the vaults, the escrow and the staking program use their checks**, such as running them in the right order, and all of the token vault's own checks. For the launchpad, everything but its price rules: who may trade, and moving the SOL and tokens. These are tested against attacks in [`bench`](bench/src).
 - **The Solana bytecode.** `rat-build` and Solana's Rust compiler make the programs, and no proof here covers them.
-- **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash. [You can use your own](#check-the-proofs-with-your-own-compiler).
+- **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash. We built the same bytes from Anthropic's source. [You can use your own](#check-the-proofs-with-your-own-compiler).
 
 ## Run it
 
@@ -221,4 +221,4 @@ python3 proofs/same.py  # The proven code is the code that ships.
 
 [The workflow](.github/workflows/check.yml) also has the thirty-four ways to break them.
 
-To compare your compiler with the one in CI, run `sha256sum .rattle/rattle/rattle/build/rattle`. CI's is `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`. Several people have [built this commit from source](https://github.com/anthropics/rattle/issues/13) and got the same bytes, one of them on a free GitHub runner. CI does check that the source in that download is the same as Anthropic's at that commit, and that only `BOOTSTRAPPED.txt` and `rattle/build` are added.
+To compare your compiler with the one in CI, run `sha256sum .rattle/rattle/rattle/build/rattle`. CI's is `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`. Several people have [built this commit from source](https://github.com/anthropics/rattle/issues/13) and got the same bytes, one of them on a free GitHub runner. So did we, [on a free GitHub runner too](https://github.com/fwmu/rat-sdk/actions/runs/52249365062), in about five hours. CI does check that the source in that download is the same as Anthropic's at that commit, and that only `BOOTSTRAPPED.txt` and `rattle/build` are added.
