@@ -127,12 +127,12 @@ if built.is_dir():
     (out / "programs").mkdir()
     body, sums = [], []
     for file, title, what, source, test in PROGRAMS:
-        data = (built / f"{file}.so").read_bytes()
-        assert int.from_bytes(data[48:52], "little") == 3, f"{file} is not SBPF v3"
-        (out / "programs" / f"{file}.so").write_bytes(data)
-        sums.append(f"{hashlib.sha256(data).hexdigest()}  {file}.so")
+        binary = (built / f"{file}.so").read_bytes()
+        assert int.from_bytes(binary[48:52], "little") == 3, f"{file} is not SBPF v3"
+        (out / "programs" / f"{file}.so").write_bytes(binary)
+        sums.append(f"{hashlib.sha256(binary).hexdigest()}  {file}.so")
         body.append(
-            f'<th scope="row">{title} <small>{what}</small></th><td>{len(data):,}</td>'
+            f'<th scope="row">{title} <small>{what}</small></th><td>{len(binary):,}</td>'
             f'<td><a href="{REPO}/tree/{commit or "main"}/{source}">source</a></td>'
             f'<td><a href="{REPO}/blob/{commit or "main"}/bench/src/{test}">tests</a></td>'
             f'<td><a href="{file}.so" download>{file}.so</a></td>'
