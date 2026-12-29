@@ -38,15 +38,35 @@ jobs:
         with:
           path: frameworks/lean/race_vault.so
           key: race-lean-d425b65-${{ hashFiles('frameworks/lean/*.lean') }}
+      # Its compiler comes with 1,600 files of proofs, which take 24 minutes. They are kept even if our vault doesn't build.
+      - if: steps.kept.outputs.cache-hit != 'true'
+        id: compiler
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/lean-svm
+          key: lean-svm-d425b65
       - if: steps.kept.outputs.cache-hit != 'true'
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.2.1/elan-init.sh | sh -s -- -y --default-toolchain none
           export PATH="$HOME/.elan/bin:$PATH"
-          git clone -q https://github.com/aeyakovenko/lean-svm /tmp/lean-svm
-          git -C /tmp/lean-svm checkout -q d425b659c415d150469b8eb1f59ea4567488a433
-          cp frameworks/lean/RaceVault.lean /tmp/lean-svm/Examples/
-          cd /tmp/lean-svm && lake build lean-svm Examples.RaceVault
+          if [ ! -d /tmp/lean-svm/.git ]; then
+            git clone -q https://github.com/aeyakovenko/lean-svm /tmp/lean-svm
+            git -C /tmp/lean-svm checkout -q d425b659c415d150469b8eb1f59ea4567488a433
+          fi
+          cd /tmp/lean-svm
+          # Mistakes in our vault show here, before the long build.
+          sed 's/^import LeanSVM$/import LeanSVM.CPI/' "$GITHUB_WORKSPACE/frameworks/lean/RaceVault.lean" > /tmp/Quick.lean
+          lake build LeanSVM.CPI && lake env lean /tmp/Quick.lean
+          lake build lean-svm LeanSVM
+          echo "COMPILER=built" >> "$GITHUB_ENV"
+          cp "$GITHUB_WORKSPACE/frameworks/lean/RaceVault.lean" Examples/
+          lake build Examples.RaceVault
           lake exe lean-svm build Examples.RaceVault Examples.RaceVault.entrypoint -o "$GITHUB_WORKSPACE/frameworks/lean/race_vault.so"
+      - if: always() && steps.kept.outputs.cache-hit != 'true' && steps.compiler.outputs.cache-hit != 'true' && env.COMPILER == 'built'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/lean-svm
+          key: lean-svm-d425b65
       - uses: actions/upload-artifact@v4
         with:
           name: race-lean

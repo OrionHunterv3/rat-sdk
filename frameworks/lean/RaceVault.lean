@@ -30,8 +30,8 @@ namespace Examples.RaceVault
     let next ← checkedAdd64 balance amount
     AccountView.writeDataU64 vault 32 next
     AccountView.requireNonDup system
-    checkSystemProg system
-    systemTransfer system user vault amount
+    CPI.checkSystemProg system
+    CPI.systemTransfer system user vault amount
   else if tag == 2 then
     let next ← checkedSub64 balance amount Err.insufficientFunds
     let have_ ← AccountView.lamports vault
