@@ -11,7 +11,7 @@ whole = [r for r in rows if "withdraw" in r]  # Rootbit's vault has no withdraw,
 price = float(sys.argv[2])
 commit = os.environ.get("GITHUB_SHA", "")
 REPO = "https://github.com/fwmu/rat-sdk"
-LOGO = {"rat-sdk": "logo.svg", "Blood": "logos/blood.svg", "Lean": "logos/lean.svg", "Pinocchio, r2": "logos/pinocchio.png"}
+LOGO = {"rat-sdk": "logo.svg", "Blood": "logos/blood.svg", "Lean": "logos/lean.png", "Pinocchio, r2": "logos/pinocchio.png"}
 LINK = {
     "rat-sdk": REPO,
     "Pinocchio": "https://github.com/anza-xyz/pinocchio",
