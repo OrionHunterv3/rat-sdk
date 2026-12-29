@@ -150,6 +150,10 @@ A [bonding curve launchpad](launchpad), like pump.fun, with the same price rules
 
 Against Pinocchio's r2 entrypoint this is a tie. Anchor's version finds the addresses and rent itself when it creates a coin, which the others leave to the caller. The launchpad is only an example. [Its price rules are proven](#what-is-proven), but the rest of it isn't, it is unaudited, and its fees go to a test address.
 
+### Anchor programs, rebuilt
+
+[`ports`](ports) has four of the Solana Foundation's Anchor examples, rebuilt here to work with the same clients and accounts. The original tests pass on them unchanged. Adding one to the counter takes 39 compute units instead of 1,241, and the program is 2,776 bytes instead of 118,112. They use [`rat_sdk::anchor`](sdk/src/anchor.rt), which isn't in the published 0.2.0 yet. [What differs from Anchor](ports#readme) is listed there.
+
 ## What is proven
 
 Rattle checks these on each push.
