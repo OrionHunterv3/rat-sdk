@@ -3,7 +3,57 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
+  # The race's vault in Blood and in Lean, each built with its own compiler. Built again when something here changes.
+  blood:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - id: kept
+        uses: actions/cache@v4
+        with:
+          path: frameworks/blood/race_vault.so
+          key: race-blood-10c594a-${{ hashFiles('frameworks/blood/*.blood') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          git clone -q https://github.com/GausPeerzade/blood-solana /tmp/blood-solana
+          git -C /tmp/blood-solana checkout -q 10c594a3ac8dbcf9e9f1457be909a1b57f720efd
+          mkdir /tmp/blood-solana/programs/blood/race_vault
+          cp frameworks/blood/*.blood /tmp/blood-solana/programs/blood/race_vault/
+          cd /tmp/blood-solana && scripts/setup.sh && scripts/install.sh
+          ~/.cache/blood-solana/bin/blood-solana build race_vault
+          cp build/race_vault.so "$GITHUB_WORKSPACE/frameworks/blood/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: race-blood
+          path: frameworks/blood/race_vault.so
+          if-no-files-found: error
+  lean:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - id: kept
+        uses: actions/cache@v4
+        with:
+          path: frameworks/lean/race_vault.so
+          key: race-lean-d425b65-${{ hashFiles('frameworks/lean/*.lean') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.2.1/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          git clone -q https://github.com/aeyakovenko/lean-svm /tmp/lean-svm
+          git -C /tmp/lean-svm checkout -q d425b659c415d150469b8eb1f59ea4567488a433
+          cp frameworks/lean/RaceVault.lean /tmp/lean-svm/Examples/
+          cd /tmp/lean-svm && lake build lean-svm Examples.RaceVault
+          lake exe lean-svm build Examples.RaceVault Examples.RaceVault.entrypoint -o "$GITHUB_WORKSPACE/frameworks/lean/race_vault.so"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: race-lean
+          path: frameworks/lean/race_vault.so
+          if-no-files-found: error
   vaults:
+    needs: [blood, lean]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -44,9 +94,17 @@ jobs:
             python3 /tmp/rootbit/rootbit.py --compact-errors frameworks/rootbit/$f.root -o frameworks/rootbit/$f.so
           done
           wait $bench
+      - uses: actions/download-artifact@v4
+        with:
+          name: race-blood
+          path: frameworks/blood
+      - uses: actions/download-artifact@v4
+        with:
+          name: race-lean
+          path: frameworks/lean
       - name: Every program is v3, which is all that mainnet and devnet let you deploy
         run: |
-          for so in */target/deploy/*.so */target/r2/*.so bench/probe/target/deploy/*.so frameworks/*/target/deploy/*.so launchpad/*/target/*/*.so frameworks/rootbit/*.so; do
+          for so in */target/deploy/*.so */target/r2/*.so bench/probe/target/deploy/*.so frameworks/*/target/deploy/*.so launchpad/*/target/*/*.so frameworks/{rootbit,blood,lean}/*.so; do
             [ -f "$so" ] && echo "$so v$(od -An -tu4 -j48 -N4 "$so" | tr -d ' ') $(stat -c %s "$so")"
           done | sort -u | tee /tmp/versions
           ! grep -v rootbit /tmp/versions | grep -v ' v3 '

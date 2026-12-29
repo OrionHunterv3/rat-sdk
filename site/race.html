@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The race: one Solana program, every language</title>
+<meta name="description" content="The same Solana program in Rattle, Blood, Lean, Rootbit, Pinocchio and Anchor. Same calls, same attacks, real numbers.">
+<meta property="og:title" content="Same Solana program. Same attacks. Who wins?">
+<meta property="og:description" content="Rattle, Blood, Lean, Rootbit, Pinocchio and Anchor, raced on real numbers.">
+<meta property="og:url" content="https://ratsdk.fun/race/">
+<meta property="og:image" content="https://ratsdk.fun/race/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#0b0d11">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
+{{STYLE}}
+<style>
+nav, main { max-width: 1080px }
+main { padding-top: 44px }
+h1 { margin: 0; color: var(--strong); font-size: clamp(32px, 4.4vw, 48px); line-height: 1.06; letter-spacing: -.035em; font-weight: 600; text-wrap: balance }
+h1 em { color: var(--red); font-style: normal }
+.lead { max-width: 620px; margin: 14px 0 22px; font-size: 18px }
+.bar-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.bar-top .do { margin-left: auto; padding: 10px 26px; border-radius: 10px }
+#lights { display: flex; gap: 7px; margin: 0 6px 0 auto }
+#lights + .do { margin-left: 0; min-width: 158px }
+#lights i { width: 14px; height: 14px; border-radius: 50%; background: var(--line); transition: background .1s }
+#lights.on i.lit { background: var(--red) }
+#lights.go i { background: var(--up) }
+#lanes { position: relative; margin: 18px 0 0; padding: 0; max-width: none; list-style: none; border-top: 1px solid var(--line) }
+.lane { display: grid; grid-template-columns: 148px 1fr 104px; align-items: center; gap: 14px; height: 54px; margin: 0; border-bottom: 1px solid var(--line) }
+.lane .who { overflow: hidden; color: var(--strong); font-weight: 500; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis }
+.lane .who small { display: block; font-weight: 400 }
+.road { position: relative; height: 100%; --p: 0; border-right: 2px dashed var(--dot) }
+.car { position: absolute; top: 11px; left: calc(var(--p) * (100% - 32px)); width: 32px; height: 32px }
+.car img { display: block; width: 32px; height: 32px; border-radius: 8px; object-fit: contain }
+.trail { position: absolute; top: 22px; left: 0; width: calc(var(--p) * (100% - 32px) + 6px); height: 10px; border-radius: 5px 0 0 5px; background: linear-gradient(90deg, transparent, var(--bar)); opacity: .75 }
+.ours .trail { background: linear-gradient(90deg, transparent, var(--red)) }
+.ready .car { animation: rev .09s linear infinite alternate }
+@keyframes rev { from { transform: translate(-1px, .6px) } to { transform: translate(1px, -.6px) } }
+.time { color: var(--strong); text-align: right; font-variant-numeric: tabular-nums; line-height: 1.2 }
+.time small { display: block }
+.lane.first .time { color: var(--red); font-weight: 600 }
+.lane.out .road { border-color: transparent }
+.lane.out .car { opacity: .35 }
+#say { min-height: 26px; margin: 16px 0 0; color: var(--soft); font-size: 15px; max-width: none }
+#now { min-height: 34px; margin: 18px 0 6px; color: var(--strong); font-size: 21px; font-weight: 500; letter-spacing: -.01em; max-width: none }
+#grid { width: 100% }
+#grid th, #grid td { padding: 10px 4px; text-align: center }
+#grid th:first-child { padding-left: 0; text-align: left; color: var(--strong) }
+#grid td svg { display: block; width: 20px; height: 20px; margin: auto; opacity: 0; transform: scale(1.7); transition: opacity .12s, transform .22s cubic-bezier(.2, .9, .3, 1.2) }
+#grid td.shown svg { opacity: 1; transform: none }
+#grid .yes { color: var(--up) } #grid .open { color: var(--soft) } #grid .na { color: var(--dot) }
+#grid tr > .choice { border-left: 1px solid var(--line) }
+#grid svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+#grid thead th { font-variant-numeric: tabular-nums }
+#grid thead .hit { color: var(--red); font-weight: 600 }
+.foot { display: grid; grid-template-columns: 1fr 1fr; gap: 28px }
+.foot p { margin: 6px 0 0; font-size: 15px }
+.foot strong { font-size: 17px }
+@media (max-width: 640px) { main { padding-top: 40px } .lead { font-size: 17px } .lane { grid-template-columns: 88px 1fr 66px; gap: 10px; height: 56px; font-size: 14px } .lane .who small { font-size: 11px } .car { top: 14px; width: 28px } .car img { width: 28px; height: 28px } .foot { grid-template-columns: 1fr } #grid th, #grid td { padding: 9px 3px } #grid th:first-child { position: sticky; left: 0; background: var(--back); padding-right: 10px } }
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="../port/">port</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<h1>Same Solana program. Same attacks. <em>Who wins?</em></h1>
+<p class="lead">One small vault, written over and over. You put SOL in, and only you can take it out. Every lane moves at the speed that program really ran.</p>
+<noscript><p>The race needs JavaScript. The numbers are below.</p></noscript>
+<div class="bar-top js-row"><div id="calls" class="picks" style="margin:0"></div><span id="lights" aria-hidden="true"><i></i><i></i><i></i></span><button type="button" class="do" id="start">Start the race</button></div>
+<ol id="lanes" aria-label="Lanes"></ol>
+<p id="say" role="status"></p>
+
+<h2>The attacks</h2>
+<div class="bar-top"><p style="margin:0">The same bad calls, fired at every vault.</p><button type="button" class="do" id="fire">Fire them</button></div>
+<p id="now" role="status"></p>
+<div class="wide"><table id="grid"></table></div>
+<p class="note" style="max-width:none">12 and 13 are choices, not holes: accepting them doesn’t put this vault’s money at risk. A dash means it wasn’t tried: Rootbit’s vault can’t withdraw yet, and each of its calls is a program of its own.</p>
+
+<h2>All the numbers</h2>
+{{TABLE}}
+<p>The three calls are in compute units, which is what Solana counts instead of time. Fewer is faster. SOL is at {{PRICE}}.</p>
+
+<h2>Is it fair?</h2>
+<div class="foot">
+<div><strong>We’re in the race</strong><p>rat-sdk is ours, and we wrote every version here, so someone who knows Blood or Lean better could beat our Blood or Lean. The calls run in <a href="https://github.com/LiteSVM/litesvm">LiteSVM</a>. {{MEASURED}}</p></div>
+<div><strong>Think yours is faster?</strong><p>Send a pull request with a better version. If it refuses the same attacks, its new numbers go on this page. <a href="https://github.com/fwmu/rat-sdk/tree/main/frameworks">See the code</a>.</p></div>
+</div>
+<p>It’s one small program. A bigger one could finish in another order. Blood calls itself early pre-alpha, lean-svm says it’s for research, and rat-sdk is experimental. Don’t keep real money in any of these vaults.</p>
+</main>
+<script type="application/json" id="data">{{DATA}}</script>
+<script src="../theme.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

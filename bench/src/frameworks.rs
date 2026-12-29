@@ -45,8 +45,9 @@ fn one(name: &str, version: &str, so: &str, shape: Shape) -> String {
     let yes = |b| if b { "refused" } else { "accepted" };
     println!("{name:<16} {:>7} {:>8} {:>9} {size:>8} bytes  extra account {}, repeated account {}", cu("open"), cu("deposit"), cu("withdraw"), yes(extra), yes(again));
     format!(
-        r#"{{"name":"{name}","version":"{version}","open":{},"deposit":{},"withdraw":{},"bytes":{size},"lamports":{lamports},"attacks_refused":{},"refuses_extra":{extra},"refuses_repeated":{again}}}"#,
+        r#"{{"name":"{name}","version":"{version}","open":{},"deposit":{},"withdraw":{},"bytes":{size},"lamports":{lamports},"attacks_refused":{},"attacks":[{}],"refuses_extra":{extra},"refuses_repeated":{again}}}"#,
         cu("open"), cu("deposit"), cu("withdraw"), bad.len(),
+        bad.iter().map(|(n, _)| format!("\"{}\"", &n[2..])).collect::<Vec<_>>().join(","),
     )
 }
 
@@ -80,7 +81,7 @@ fn rootbit() -> Option<String> {
     let again = e.send(again, d, &[&u]).is_err();
     let size = |call| std::fs::metadata(so(call)).unwrap().len();
     println!("{:<16} {open:>7} {deposit:>8} {:>9} open is {} bytes and deposit {}", "Rootbit", "-", size("open"), size("deposit"));
-    Some(format!(r#"{{"name":"Rootbit","version":"3.5","open":{open},"deposit":{deposit},"open_bytes":{},"deposit_bytes":{},"refuses_extra":{extra},"refuses_repeated":{again}}}"#, size("open"), size("deposit")))
+    Some(format!(r#"{{"name":"Rootbit","version":"3.5","open":{open},"deposit":{deposit},"open_bytes":{},"deposit_bytes":{},"attacks":["open twice","deposit u64::MAX"],"refuses_extra":{extra},"refuses_repeated":{again}}}"#, size("open"), size("deposit")))
 }
 
 pub fn run() {

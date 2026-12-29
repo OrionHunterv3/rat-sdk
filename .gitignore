@@ -5,5 +5,7 @@ sdk/Cargo.lock
 bench/results.json
 site/out/
 frameworks/rootbit/*.so
+frameworks/blood/*.so
+frameworks/lean/*.so
 bench/launchpad.json
 starter/npm/template/

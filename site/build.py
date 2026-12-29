@@ -11,7 +11,7 @@ whole = [r for r in rows if "withdraw" in r]  # Rootbit's vault has no withdraw,
 price = float(sys.argv[2])
 commit = os.environ.get("GITHUB_SHA", "")
 REPO = "https://github.com/fwmu/rat-sdk"
-LOGO = {"rat-sdk": "logo.svg", "Pinocchio, r2": "logos/pinocchio.png"}
+LOGO = {"rat-sdk": "logo.svg", "Blood": "logos/blood.svg", "Lean": "logos/lean.svg", "Pinocchio, r2": "logos/pinocchio.png"}
 LINK = {
     "rat-sdk": REPO,
     "Pinocchio": "https://github.com/anza-xyz/pinocchio",
@@ -20,6 +20,8 @@ LINK = {
     "Steel": "https://github.com/regolith-labs/steel",
     "solana-program": "https://github.com/anza-xyz/solana-sdk",
     "Rootbit": "https://github.com/SrMessiSOL/rootbit",
+    "Blood": "https://github.com/GausPeerzade/blood-solana",
+    "Lean": "https://github.com/aeyakovenko/lean-svm",
     "Anchor": "https://github.com/otter-sec/anchor",
 }
 SIZES = ["bytes", "lamports"]
@@ -159,3 +161,26 @@ assert n == 2
 (out / "port" / "Cargo.toml.txt").write_text(manifest)
 for file in ("build.rs", "solana.rs"):
     shutil.copy(start / file, out / "port" / f"{file}.txt")
+
+# The race: the same vaults, one for each language or library.
+RACERS = {  # name in the results: what the lane says
+    "rat-sdk": ("Rattle", "rat-sdk, ours"),
+    "Blood": ("Blood", "blood-solana"),
+    "Lean": ("Lean", "lean-svm"),
+    "Rootbit": ("Rootbit", "its own language"),
+    "Pinocchio, r2": ("Pinocchio", "Rust"),
+    "Anchor": ("Anchor", "Rust"),
+}
+by_name = {r["name"]: r for r in rows}
+racers = [by_name[n] | {"label": label, "with": what, "logo": data["logos"][n], "ours": n == "rat-sdk"} for n, (label, what) in RACERS.items() if n in by_name]
+assert len(racers) == len(RACERS) or not os.environ.get("CI"), "a racer has no results"
+assert all(r["attacks_refused"] == len(r["attacks"]) == 11 for r in racers if "withdraw" in r)
+(out / "race").mkdir()
+race = (here / "race.html").read_text()
+race_table = results.replace('src="', 'src="../')
+for key, value in {"STYLE": style, "TABLE": race_table, "PRICE": f"${price:,.2f} on {today:%B} {today.day}, {today.year}", "MEASURED": measured.strip(), "DATA": json.dumps(racers).replace("<", "\\u003c")}.items():
+    race = race.replace("{{" + key + "}}", value)
+assert "{{" not in race
+(out / "race" / "index.html").write_text(race)
+shutil.copy(here / "race-page.js", out / "race" / "page.js")
+shutil.copy(here / "race-card.png", out / "race" / "card.png")
