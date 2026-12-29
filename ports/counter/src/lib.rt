@@ -22,8 +22,8 @@ fn initialize_counter(input: Input<3>) -> Result<(), u64> {
     signer(&payer)?;
     system_program(&system)?;
     writable(&payer)?;
-    signer(&counter)?;
     writable(&counter)?;
+    // The runtime refuses this unless the counter signed.
     system::create(&mut payer, &mut counter, Counter::SPACE, program, &[])?;
     counter.store_anchor(program, Counter { count: U64::new(0) })
 }

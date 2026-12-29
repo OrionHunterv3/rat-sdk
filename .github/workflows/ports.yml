@@ -10,6 +10,7 @@ jobs:
     timeout-minutes: 60
     env:
       EXAMPLES: dbda10716155e8a00ca2023d8660c32035bf17c4
+      ORIGINALS: /tmp/originals-target
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -32,7 +33,7 @@ jobs:
         run: |
           mkdir -p /tmp/original /tmp/port /tmp/open
           for n in counter transfer-sol pda-rent-payer program-derived-addresses; do
-            (cd /tmp/examples/basics/$n/anchor && cargo build-sbf --arch v3 --tools-version v1.59 && cp target/deploy/*.so /tmp/original)
+            (cd /tmp/examples/basics/$n/anchor && CARGO_TARGET_DIR=$ORIGINALS cargo build-sbf --arch v3 --tools-version v1.59 --sbf-out-dir target/deploy && cp target/deploy/*.so /tmp/original)
             (cd ports/$n && cargo build-sbf --arch v3 --tools-version v1.59 && cp target/deploy/*.so /tmp/port)
           done
           ls -l /tmp/original /tmp/port
@@ -44,7 +45,7 @@ jobs:
             cp ${2:-/tmp/original/$name} $so
             cmp $so ${2:-/tmp/original/$name}
             touch programs/*/tests/*.rs
-            cargo test 2>&1 | tee /tmp/log | grep -E '^test |^error|panicked|test result: .* [1-9][0-9]* passed'
+            CARGO_TARGET_DIR=$ORIGINALS cargo test 2>&1 | tee /tmp/log | grep -E '^test |^error|panicked|test result: .* [1-9][0-9]* passed'
             return ${PIPESTATUS[0]}
           }
           for n in counter transfer-sol pda-rent-payer program-derived-addresses; do
@@ -61,7 +62,7 @@ jobs:
           cd /tmp/examples/basics/transfer-sol/anchor
           cp $GITHUB_WORKSPACE/ports/open/target/deploy/transfer_sol.so target/deploy/transfer_sol.so
           touch programs/*/tests/*.rs
-          if cargo test > /tmp/log 2>&1; then echo "nothing noticed"; exit 1; fi
+          if CARGO_TARGET_DIR=$ORIGINALS cargo test > /tmp/log 2>&1; then echo "nothing noticed"; exit 1; fi
           grep 'attacker_cannot_drain_program_owned_account ... FAILED' /tmp/log
       - name: The same transactions do the same thing
         run: |

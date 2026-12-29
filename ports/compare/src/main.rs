@@ -173,7 +173,13 @@ fn main() {
         let (theirs, ours) = (go(format!("{}/{original}.so", folders[0])), go(format!("{}/{port}.so", folders[1])));
         println!("\n{port}: {} bytes in Anchor, {} in rat-sdk", theirs.0, ours.0);
         for ((name, a, before), (_, b, after)) in theirs.1.into_iter().zip(ours.1) {
-            let same = before == after && match (&a, &b) { (Ok(_), Ok(_)) => true, (Err(a), Err(b)) => a == b, _ => false };
+            // Where a sum doesn't fit, Anchor's code panics and the port returns the runtime's error for it.
+            let clean = |b: &str| b.ends_with("ArithmeticOverflow)") || b.ends_with("InsufficientFunds)");
+            let same = before == after && match (&a, &b) {
+                (Ok(_), Ok(_)) => true,
+                (Err(a), Err(b)) => a == b || a.ends_with("ProgramFailedToComplete)") && clean(b),
+                _ => false,
+            };
             println!("  {} {name}: {a:?} | {b:?}", if same { "same" } else { "DIFFERENT" });
             if before != after {
                 println!("    Anchor:\n{before}    rat-sdk:\n{after}");
