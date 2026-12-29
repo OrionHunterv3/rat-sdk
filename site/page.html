@@ -149,8 +149,8 @@ input[type=range] { display: block; width: 100%; margin: 8px 0 0; accent-color: 
 .wideplot { margin: 0 }
 #curve-plot { cursor: crosshair; touch-action: pan-y; user-select: none }
 .halo { paint-order: stroke; stroke: var(--back); stroke-width: 4px }
-.js .ca { display: inline-flex; align-items: center; gap: 9px; height: 36px; margin: 26px 0 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--strong); font: 13px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; transition: border-color .15s, background .15s, transform .1s }
-.ca:hover { border-color: var(--soft); background: var(--shade) }
+.js .ca { display: inline-flex; align-items: center; gap: 9px; height: 36px; margin: 20px 0 0 -12px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--strong); font: 13px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; transition: background .15s, transform .1s }
+.ca:hover { background: var(--shade) }
 .ca:active { transform: scale(.97) }
 .ca > span:first-child { color: var(--soft) }
 .ca svg { width: 15px; height: 15px; fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: stroke .15s }
