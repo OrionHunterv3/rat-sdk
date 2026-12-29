@@ -3,7 +3,7 @@
 use super::*;
 
 /// (name, version, program, shape)
-fn all() -> [(&'static str, &'static str, &'static str, Shape); 7] {
+fn all() -> [(&'static str, &'static str, &'static str, Shape); 9] {
     let fixed = |len| Shape { id: Some(Pubkey::from_str_const("33333333333333333333333333333333333333333333")), len, balance: len - 8 };
     [
         ("rat-sdk", "0.1.0", "../vault-rat/target/deploy/vault_rat.so", PLAIN),
@@ -12,6 +12,8 @@ fn all() -> [(&'static str, &'static str, &'static str, Shape); 7] {
         ("Quasar", "b0de7db", "../frameworks/quasar/target/deploy/vault_quasar.so", fixed(41)),
         ("Steel", "4.0.9", "../frameworks/steel/target/deploy/vault_steel.so", fixed(48)),
         ("solana-program", "4", "../frameworks/native/target/deploy/vault_native.so", PLAIN),
+        ("Blood", "0.0.19", "../frameworks/blood/race_vault.so", PLAIN),
+        ("Lean", "lean-svm d425b65", "../frameworks/lean/race_vault.so", PLAIN),
         ("Anchor", "1.2.2", "../frameworks/anchor/target/deploy/vault_anchor.so", fixed(41)),
     ]
 }

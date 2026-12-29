@@ -129,6 +129,8 @@ fn random(so: &str, shape: Shape, seed: u64, steps: usize) -> (u64, u64) {
 }
 
 fn main() {
+    // Only the frameworks that are built, for trying one out.
+    if std::env::args().any(|a| a == "frameworks") { return frameworks::run(); }
     let sos = ["../vault-rat/target/deploy/vault_rat.so", "../vault-pinocchio/target/deploy/vault_pinocchio.so", "../vault-pinocchio/target/r2/vault_pinocchio.so"];
     let [a, b, c] = sos.map(cases);
     for so in sos { println!("{:>6} bytes {so}", std::fs::metadata(so).unwrap().len()); }

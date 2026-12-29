@@ -1,0 +1,8 @@
+Package {
+    name: "race_vault"
+    src: "."
+    entry: "race_vault.main"
+    caps: []
+    deps: [Dep { name: "solana", allow_ffi: true }]
+    ffi: Ffi { symbols: ["entrypoint"] }
+}

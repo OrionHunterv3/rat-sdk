@@ -1,0 +1,58 @@
+name: race
+on:
+  push:
+    branches: [race]
+permissions:
+  contents: read
+jobs:
+  blood:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git clone -q https://github.com/GausPeerzade/blood-solana /tmp/bs
+          git -C /tmp/bs checkout -q 10c594a3ac8dbcf9e9f1457be909a1b57f720efd
+          mkdir /tmp/bs/programs/blood/race_vault
+          cp frameworks/blood/*.blood /tmp/bs/programs/blood/race_vault/
+          cd /tmp/bs && scripts/setup.sh && scripts/install.sh
+          ~/.cache/blood-solana/bin/blood-solana build race_vault
+          ls -l build; cp build/race_vault.so "$GITHUB_WORKSPACE/frameworks/blood/"
+      - uses: actions/upload-artifact@v4
+        with: { name: blood, path: frameworks/blood/race_vault.so }
+  lean:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.2.1/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: |
+          git clone -q https://github.com/aeyakovenko/lean-svm /tmp/ls
+          git -C /tmp/ls checkout -q d425b659c415d150469b8eb1f59ea4567488a433
+          cp frameworks/lean/RaceVault.lean /tmp/ls/Examples/
+          cd /tmp/ls && time lake build lean-svm Examples.RaceVault
+          lake exe lean-svm build Examples.RaceVault Examples.RaceVault.entrypoint -o "$GITHUB_WORKSPACE/frameworks/lean/race_vault.so"
+      - uses: actions/upload-artifact@v4
+        with: { name: lean, path: frameworks/lean/race_vault.so }
+  attacks:
+    needs: [blood, lean]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            bench/target
+          key: race-${{ hashFiles('bench/Cargo.lock') }}
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/built }
+      - run: |
+          for l in blood lean; do [ -f /tmp/built/$l/race_vault.so ] && cp /tmp/built/$l/race_vault.so frameworks/$l/; done
+          rustup toolchain install 1.99.1 --profile minimal
+          cd bench && env -u CI LOGS=1 cargo +1.99.1 run --locked -- frameworks
+          cat results.json

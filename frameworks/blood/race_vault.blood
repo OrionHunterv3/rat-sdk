@@ -1,0 +1,61 @@
+/// The same vault in Blood, on the blood-solana SDK.
+///
+/// Accounts: `[user, vault, system program]`. Data: a tag, then a u64 for 1 and 2.
+/// 0 = open, 1 = deposit, 2 = withdraw. The vault holds its owner's address, then its balance.
+namespace race_vault
+
+const STATE: u64 = 40
+const BALANCE: u64 = 32
+
+@inline
+fn process(c: solana.Context) needs { solana.Vm, solana.Cpi } fails { solana.ProgramError } {
+    let data = c.data()
+    if data.len() == 9 {
+        let solana.Exact { accounts, data } = c.exact(3, 9)?
+        let user = accounts.get(0)
+        let vault = accounts.get(1)
+        user.require_signer()?
+        vault.require_owner(c.program())?
+        let state = vault.data_exact(STATE)?
+        if !state.address(0).same(user.address()) { fail .IncorrectAuthority }
+        let amount = data.u64(1)
+        let balance = state.u64(BALANCE)
+        let action = data.u8(0)
+        if action == 1 {
+            state.set_u64(BALANCE, balance.checked_add(amount) ?? fail .ArithmeticOverflow)
+            solana.transfer(accounts.get(2), user, vault, amount)?
+        } else if action == 2 {
+            if amount > balance { fail .InsufficientFunds }
+            let left = vault.lamports().checked_sub(amount) ?? fail .InsufficientFunds
+            let gained = user.lamports().checked_add(amount) ?? fail .ArithmeticOverflow
+            state.set_u64(BALANCE, balance - amount)
+            vault.set_lamports(left)
+            user.set_lamports(gained)
+        } else {
+            fail .InvalidInstructionData
+        }
+    } else {
+        let solana.Exact { accounts, data } = c.exact(3, 1)?
+        let user = accounts.get(0)
+        let vault = accounts.get(1)
+        if data.u8(0) != 0 { fail .InvalidInstructionData }
+        user.require_signer()?
+        vault.require_signer()?
+        vault.require_owner(c.program())?
+        let state = vault.data_exact(STATE)?
+        if (state.u64(0) | state.u64(8) | state.u64(16) | state.u64(24) | state.u64(BALANCE)) != 0 { fail .AccountAlreadyInitialized }
+        state.set_address(0, user.address().get())
+    }
+}
+
+@export("entrypoint")
+pub fn entrypoint(input: u64, ix: u64) -> u64 {
+    provide { solana.Sys, std.Unsafe } {
+        provide { solana.Live } {
+            solana.status(try process(solana.Context.new(input, ix)))
+        }
+    }
+}
+
+/// Keeps `entrypoint` reachable: Blood 0.0.19 emits only what `main` reaches.
+pub fn main() -> u8 { entrypoint(0, 0).to_u8() }
