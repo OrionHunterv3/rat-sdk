@@ -218,10 +218,12 @@ function instruction(it, program, states, uses, count) {
     if (holds(a) && !a.optional && !a.init && !a.rules.includes("init_if_needed") && states.get(a.of).get(field) === "Address") return `&${name}_state.${field}`;
   };
   const programs = accounts.filter((a) => !a.optional && ((a.kind === "Interface" && a.of === "TokenInterface") || (a.kind === "Program" && a.of === "Token")));
+  // With Token-2022 beside it, an account could belong to either.
+  const both = accounts.some((a) => a.kind === "Program" && /^Token(Program)?2022$/.test(a.of));
   /** Which token program an account must belong to: how to call it, and its address. */
   const belongs = (a) => {
     if (a.kind === "Account") return { call: "token::", key: "&token::TOKEN" };
-    const said = a.rules.map((r) => /^\w+::token_program\s*=\s*(\w+)$/.exec(r)?.[1]).find(Boolean) ?? (programs.length === 1 ? programs[0].name : "");
+    const said = a.rules.map((r) => /^\w+::token_program\s*=\s*(\w+)$/.exec(r)?.[1]).find(Boolean) ?? (programs.length === 1 && !both ? programs[0].name : "");
     if (programs.some((p) => p.name === said)) return { call: `tokens::program(&${said})?.`, key: `${said}.key()`, said };
   };
   const isToken = (a) => ["Account", "InterfaceAccount"].includes(a.kind) && !program.structs.has(a.of) && ["Mint", "TokenAccount"].includes(a.of) && belongs(a);

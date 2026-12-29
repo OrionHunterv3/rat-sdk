@@ -18,6 +18,11 @@ assert.match(odd.code, /On a: constraint = a.lamports\(\) > 5, brand_new::rule =
 assert.match(odd.code, /Check b: Account<'info, Unknown>/);
 assert.equal(odd.left, 2);
 
+// With both token programs there, nothing says which one the vault belongs to.
+const either = port(`#[program] pub mod either { pub fn go(ctx: Context<Go>) -> Result<()> { Ok(()) } }
+#[derive(Accounts)] pub struct Go<'info> { pub vault: InterfaceAccount<'info, TokenAccount>, pub token_program: Program<'info, Token>, pub token_program_2022: Program<'info, Token2022> }`);
+assert.match(either.code, /- Check vault: InterfaceAccount/);
+
 // What someone would write by hand in two of them, so that the originals' own tests can run.
 const WRITTEN = {
   counter_anchor: {
