@@ -283,6 +283,22 @@ for (const id of ["sol", "lock", "time"]) $(id).oninput = drawStake;
 addEventListener("resize", drawStake);
 drawStake();
 
+let caTimer;
+$("ca").onclick = async () => {
+  const chip = $("ca"), short = $("ca-short"), { address } = chip.dataset;
+  let said = "Copied";
+  try { await navigator.clipboard.writeText(address); } catch { said = "Couldn’t copy"; }
+  // Keeps its width, so nothing jumps.
+  short.style.minWidth = `${short.offsetWidth}px`;
+  short.textContent = $("ca-said").textContent = said;
+  chip.classList.toggle("done", said === "Copied");
+  clearTimeout(caTimer);
+  caTimer = setTimeout(() => {
+    short.textContent = `${address.slice(0, 6)}…${address.slice(-6)}`;
+    $("ca-said").textContent = "";
+    chip.classList.remove("done");
+  }, 1500);
+};
 $("copy").onclick = async () => {
   try { await navigator.clipboard.writeText($("sample").textContent); $("copy").textContent = "Copied"; }
   catch { $("copy").textContent = "Couldn’t copy"; }

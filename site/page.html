@@ -62,14 +62,14 @@ li::marker { color: var(--soft) }
 .get a { display: flex }
 .get img { width: 32px; height: 32px; object-fit: contain }
 button, input { font: inherit }
-#lamp { display: none; flex: none; width: 56px; height: 56px; margin: 0 -10px 0 -8px; padding: 0; border: 0; border-radius: 50%; background: none; filter: drop-shadow(0 4px 5px #0005); transition: transform .25s cubic-bezier(.3, 1.8, .5, 1), filter .15s; view-transition-name: lamp; -webkit-tap-highlight-color: transparent }
+#lamp { display: none; flex: none; width: 36px; height: 36px; margin: 0 -6px 0 -8px; padding: 0; border: 0; border-radius: 50%; background: none; filter: drop-shadow(0 2px 3px #0005); transition: transform .25s cubic-bezier(.3, 1.8, .5, 1), filter .15s; view-transition-name: lamp; -webkit-tap-highlight-color: transparent }
 .js #lamp { display: block }
-#lamp canvas { display: block; width: 56px; height: 56px }
+#lamp canvas { display: block; width: 36px; height: 36px }
 #lamp:hover { transform: scale(1.08) }
 #lamp:active { transform: scale(.84); filter: drop-shadow(0 1px 1px #0008) brightness(.88); transition-duration: .08s }
-#lamp.flat { background: radial-gradient(circle at 12px 11px, #fdfcf7, #b9b9bd 12px, #55565e 26px) center / 37px 37px no-repeat }
-[data-theme=light] #lamp.flat { background: radial-gradient(circle at 12px 11px, #fff6c9, #ffb52e 14px, #ee7410 26px) center / 37px 37px no-repeat }
-#lamp.flat { clip-path: circle(18.5px) }
+#lamp.flat { background: radial-gradient(circle at 8px 7px, #fdfcf7, #b9b9bd 8px, #55565e 17px) center / 24px 24px no-repeat }
+[data-theme=light] #lamp.flat { background: radial-gradient(circle at 8px 7px, #fff6c9, #ffb52e 9px, #ee7410 17px) center / 24px 24px no-repeat }
+#lamp.flat { clip-path: circle(12px) }
 #lamp.flat canvas { visibility: hidden }
 ::view-transition-old(root) { animation: none }
 ::view-transition-new(root) { animation: spread .75s cubic-bezier(.65, 0, .35, 1) }
@@ -149,6 +149,15 @@ input[type=range] { display: block; width: 100%; margin: 8px 0 0; accent-color: 
 .wideplot { margin: 0 }
 #curve-plot { cursor: crosshair; touch-action: pan-y; user-select: none }
 .halo { paint-order: stroke; stroke: var(--back); stroke-width: 4px }
+.js .ca { display: inline-flex; align-items: center; gap: 9px; height: 36px; margin: 26px 0 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--strong); font: 13px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; transition: border-color .15s, background .15s, transform .1s }
+.ca:hover { border-color: var(--soft); background: var(--shade) }
+.ca:active { transform: scale(.97) }
+.ca > span:first-child { color: var(--soft) }
+.ca svg { width: 15px; height: 15px; fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: stroke .15s }
+.ca:hover svg { stroke: var(--strong) }
+.ca .tick, .ca.done .sheets { display: none }
+.ca.done .tick { display: block; stroke: var(--up) }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 .copy { position: relative }
 .copy .pick { position: absolute; top: 12px; right: 12px }
 @media (max-width: 640px) { .box { padding: 16px } .slides { grid-template-columns: 1fr } .slides { gap: 16px } .bar { grid-template-columns: 134px 1fr; gap: 10px; font-size: 14px } .bar .times { display: none } .path small { display: none } .cells { grid-template-columns: repeat(12, 1fr) } .code { font-size: 12px } }
@@ -172,6 +181,7 @@ pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--l
 <main>
 <p class="intro">rat-sdk is a small library for writing Solana programs in <a href="https://github.com/anthropics/rattle">Rattle</a>.</p>
 <p class="intro">Don’t test it. Mathematically prove it.</p>
+<button type="button" class="ca js-only" id="ca" data-address="3dCmpCZN7SZPenzih9JaR7x5kHJ8Qkmhndrm6zxYpump" title="3dCmpCZN7SZPenzih9JaR7x5kHJ8Qkmhndrm6zxYpump" aria-label="Copy the contract address, 3dCmpCZN7SZPenzih9JaR7x5kHJ8Qkmhndrm6zxYpump"><span>CA</span><span id="ca-short">3dCmpC…xYpump</span><svg class="sheets" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="2"/><path d="M10.5 5.5v-1a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h1"/></svg><svg class="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 4.8"/></svg></button><span class="unseen" id="ca-said" role="status"></span>
 
 <div class="js-only"><h2 id="break">Try to break it</h2>
 <p>This is the code that our staking program runs. Pick any underlined part to break it, and see what Rattle said when CI made the same change, shortened.</p>

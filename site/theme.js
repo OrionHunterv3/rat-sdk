@@ -73,7 +73,7 @@ void main() {
     const where = gl.getAttribLocation(program, "a");
     gl.enableVertexAttribArray(where); gl.vertexAttribPointer(where, 2, gl.FLOAT, false, 0, 0);
     const scale = Math.max(2, Math.min(3, devicePixelRatio || 1));
-    canvas.width = canvas.height = Math.round(56 * scale);
+    canvas.width = canvas.height = Math.round(36 * scale);
     gl.viewport(0, 0, canvas.width, canvas.height);
     const u = (n) => gl.getUniformLocation(program, n), day = u("day"), time = u("time");
     gl.uniform2f(u("size"), canvas.width, canvas.height);
