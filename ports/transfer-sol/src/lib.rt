@@ -1,0 +1,46 @@
+//! Sends SOL in two ways: by asking the System program, and by moving it directly out of an
+//! account that this program owns.
+//!
+//! Stands in for `basics/transfer-sol/anchor` of solana-foundation/program-examples.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+use rat_sdk::{anchor::*, anchor_instructions, refuse, same, system, Args, Input};
+
+anchor_instructions! {
+    [209, 108, 135, 67, 87, 217, 209, 143] => transfer_sol_with_cpi,
+    [90, 191, 91, 67, 78, 171, 241, 208] => transfer_sol_with_program,
+}
+
+fn amount(data: &[u8]) -> Result<u64, u64> {
+    Args::new(data).u64().map_err(|_| BAD_ARGUMENTS)
+}
+
+/// Accounts: payer (signs, pays), recipient, system program. Data: amount.
+fn transfer_sol_with_cpi(input: Input<3>) -> Result<(), u64> {
+    let Input { accounts: [mut payer, mut recipient, system], data, .. } = input;
+    let amount = amount(data)?;
+    signer(&payer)?;
+    system_account(&recipient)?;
+    system_program(&system)?;
+    writable(&payer)?;
+    writable(&recipient)?;
+    system::transfer(&mut payer, &mut recipient, amount)
+}
+
+/// Accounts: payer (signs, pays, and this program owns it), recipient. Data: amount.
+fn transfer_sol_with_program(input: Input<2>) -> Result<(), u64> {
+    let Input { accounts: [mut payer, mut recipient], data, program } = input;
+    let amount = amount(data)?;
+    signer(&payer)?;
+    system_account(&recipient)?;
+    writable(&payer)?;
+    if !same(payer.owner(), program) {
+        return Err(refuse(WRONG_OWNER));
+    }
+    writable(&recipient)?;
+    let left = payer.lamports().checked_sub(amount).ok_or_else(|| refuse(INSUFFICIENT_FUNDS))?;
+    let total = recipient.lamports().checked_add(amount).ok_or_else(|| refuse(OVERFLOW))?;
+    payer.set_lamports(left);
+    recipient.set_lamports(total);
+    Ok(())
+}

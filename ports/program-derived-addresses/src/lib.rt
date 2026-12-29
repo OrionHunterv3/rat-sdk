@@ -1,0 +1,50 @@
+//! Counts the visits to each person's page, in an account whose address comes from theirs.
+//!
+//! Stands in for `basics/program-derived-addresses/anchor` of solana-foundation/program-examples.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+use rat_sdk::{anchor::*, anchor_instructions, anchor_state, pda, refuse, same, system, Input, U32};
+
+anchor_state! {
+    struct PageVisits = [117, 2, 255, 90, 198, 180, 226, 195]; {
+        page_visits: U32,
+        bump: [u8; 1],
+    }
+}
+
+anchor_instructions! {
+    [166, 166, 63, 38, 255, 148, 221, 155] => create_page_visits,
+    [36, 207, 212, 86, 137, 165, 58, 86] => increment_page_visits,
+}
+
+/// Accounts: payer (signs, pays), page (new), system program.
+fn create_page_visits(input: Input<3>) -> Result<(), u64> {
+    let Input { accounts: [mut payer, mut page, system], program, .. } = input;
+    signer(&payer)?;
+    system_program(&system)?;
+    writable(&payer)?;
+    let owner = *payer.key();
+    let (address, bump) = pda::find(&[b"page_visits", &owner], program)?;
+    if !same(page.key(), &address) {
+        return Err(refuse(WRONG_SEEDS));
+    }
+    writable(&page)?;
+    system::create(&mut payer, &mut page, PageVisits::SPACE, program, &[&[b"page_visits", &owner, &[bump]]])?;
+    page.store_anchor(program, PageVisits { page_visits: U32::new(0), bump: [bump] })
+}
+
+/// Accounts: the page's owner, page.
+fn increment_page_visits(input: Input<2>) -> Result<(), u64> {
+    let Input { accounts: [user, mut page], program, .. } = input;
+    system_account(&user)?;
+    let bump = page.load_anchor::<PageVisits>(program)?.bump;
+    // `hash` is enough, because `load_anchor` checked that this program owns the page.
+    if !same(page.key(), &pda::hash(&[b"page_visits", user.key(), &bump], program)?) {
+        return Err(refuse(WRONG_SEEDS));
+    }
+    writable(&page)?;
+    let state = page.load_anchor_mut::<PageVisits>(program)?;
+    let visits = state.page_visits.get().checked_add(1).ok_or_else(|| refuse(OVERFLOW))?;
+    state.page_visits.set(visits);
+    Ok(())
+}

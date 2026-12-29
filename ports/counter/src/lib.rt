@@ -1,0 +1,40 @@
+//! A counter that anyone can add one to.
+//!
+//! Stands in for `basics/counter/anchor` of solana-foundation/program-examples.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+use rat_sdk::{anchor::*, anchor_instructions, anchor_state, refuse, system, Input, U64};
+
+anchor_state! {
+    struct Counter = [255, 176, 4, 245, 188, 253, 124, 25]; {
+        count: U64,
+    }
+}
+
+anchor_instructions! {
+    [67, 89, 100, 87, 231, 172, 35, 124] => initialize_counter,
+    [11, 18, 104, 9, 104, 174, 59, 33] => increment,
+}
+
+/// Accounts: payer (signs, pays), counter (new, signs), system program.
+fn initialize_counter(input: Input<3>) -> Result<(), u64> {
+    let Input { accounts: [mut payer, mut counter, system], program, .. } = input;
+    signer(&payer)?;
+    system_program(&system)?;
+    writable(&payer)?;
+    signer(&counter)?;
+    writable(&counter)?;
+    system::create(&mut payer, &mut counter, Counter::SPACE, program, &[])?;
+    counter.store_anchor(program, Counter { count: U64::new(0) })
+}
+
+/// Accounts: counter.
+fn increment(input: Input<1>) -> Result<(), u64> {
+    let Input { accounts: [mut counter], program, .. } = input;
+    counter.load_anchor::<Counter>(program)?;
+    writable(&counter)?;
+    let state = counter.load_anchor_mut::<Counter>(program)?;
+    let count = state.count.get().checked_add(1).ok_or_else(|| refuse(OVERFLOW))?;
+    state.count.set(count);
+    Ok(())
+}

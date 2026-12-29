@@ -1,0 +1,44 @@
+//! A vault with no key, which pays the rent of new accounts.
+//!
+//! As in the original, anyone can spend from the vault. A real program must check who asks.
+//!
+//! Stands in for `basics/pda-rent-payer/anchor` of solana-foundation/program-examples.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+use rat_sdk::{anchor::*, anchor_instructions, pda, refuse, same, system, Account, Address, Args, Input};
+
+anchor_instructions! {
+    [128, 44, 115, 145, 179, 116, 35, 71] => init_rent_vault,
+    [138, 117, 248, 207, 26, 90, 8, 105] => create_new_account,
+}
+
+/// Checks that this is the vault, and gives its bump.
+fn vault_bump(vault: &Account, program: &Address) -> Result<u8, u64> {
+    let (address, bump) = pda::find(&[b"rent_vault"], program)?;
+    if same(vault.key(), &address) { Ok(bump) } else { Err(refuse(WRONG_SEEDS)) }
+}
+
+/// Accounts: payer (signs, pays), vault, system program. Data: lamports.
+fn init_rent_vault(input: Input<3>) -> Result<(), u64> {
+    let Input { accounts: [mut payer, mut vault, system], data, program } = input;
+    let lamports = Args::new(data).u64().map_err(|_| BAD_ARGUMENTS)?;
+    signer(&payer)?;
+    system_account(&vault)?;
+    system_program(&system)?;
+    writable(&payer)?;
+    vault_bump(&vault, program)?;
+    writable(&vault)?;
+    system::transfer(&mut payer, &mut vault, lamports)
+}
+
+/// Accounts: new account (signs), vault (pays), system program.
+fn create_new_account(input: Input<3>) -> Result<(), u64> {
+    let Input { accounts: [mut new, mut vault, system], program, .. } = input;
+    signer(&new)?;
+    system_account(&vault)?;
+    system_program(&system)?;
+    writable(&new)?;
+    let bump = vault_bump(&vault, program)?;
+    writable(&vault)?;
+    system::create(&mut vault, &mut new, 0, &system::SYSTEM, &[&[b"rent_vault", &[bump]]])
+}

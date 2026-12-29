@@ -172,6 +172,7 @@ jobs:
           copy escrow escrow/src
           copy staking staking/src
           copy probe bench/probe/src
+          for n in counter transfer-sol pda-rent-payer program-derived-addresses; do copy port_${n//-/_} ports/$n/src; done
           copy starter starter/template/src
           cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...
       - name: Prove the rules

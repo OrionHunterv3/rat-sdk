@@ -1,0 +1,3 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(name = "port_program_derived_addresses", proved = False, deps = ["//programs/rat_sdk"])

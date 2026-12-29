@@ -1,0 +1,174 @@
+//! Programs that Anchor clients can call: Anchor's instruction tags, account tags and error codes.
+//!
+//! An Anchor program can move here and keep its accounts, its IDL and its clients. Two things
+//! are stricter than in Anchor: an instruction takes exactly its accounts, and no account twice.
+use core::mem::align_of;
+
+use crate::{parse_listed, refuse, same, state::Plain, system::SYSTEM, Account, Address, Input};
+
+/// The data starts with no instruction's tag.
+pub const NO_INSTRUCTION: u64 = 101;
+/// The instruction's arguments are too short.
+pub const BAD_ARGUMENTS: u64 = 102;
+pub const NOT_WRITABLE: u64 = 2000;
+pub const WRONG_OWNER: u64 = 2004;
+pub const WRONG_SEEDS: u64 = 2006;
+pub const NO_TAG: u64 = 3001;
+pub const WRONG_TAG: u64 = 3002;
+pub const BAD_STATE: u64 = 3003;
+pub const NOT_THIS_PROGRAM: u64 = 3007;
+pub const WRONG_PROGRAM: u64 = 3008;
+pub const NOT_SIGNER: u64 = 3010;
+pub const NOT_SYSTEM: u64 = 3011;
+pub const NOT_INITIALIZED: u64 = 3012;
+/// The runtime's own errors, for sums that Anchor would panic on.
+pub const INSUFFICIENT_FUNDS: u64 = 6 << 32;
+pub const OVERFLOW: u64 = 24 << 32;
+
+/// Use `anchor_state!` instead of implementing this.
+///
+/// # Safety
+/// It must be `repr(C)` with only `Plain` fields, and `SPACE` must be eight more than its size.
+pub unsafe trait AnchorState: Copy {
+    const TAG: [u8; 8];
+    const SPACE: u64;
+}
+
+/// `Signer`.
+#[inline(always)]
+pub fn signer(account: &Account) -> Result<(), u64> {
+    if account.is_signer() { Ok(()) } else { Err(refuse(NOT_SIGNER)) }
+}
+
+/// `#[account(mut)]`.
+#[inline(always)]
+pub fn writable(account: &Account) -> Result<(), u64> {
+    if account.is_writable() { Ok(()) } else { Err(refuse(NOT_WRITABLE)) }
+}
+
+/// `SystemAccount`.
+#[inline(always)]
+pub fn system_account(account: &Account) -> Result<(), u64> {
+    if same(account.owner(), &SYSTEM) { Ok(()) } else { Err(refuse(NOT_SYSTEM)) }
+}
+
+/// `Program<System>`.
+#[inline(always)]
+pub fn system_program(account: &Account) -> Result<(), u64> {
+    if same(account.key(), &SYSTEM) { Ok(()) } else { Err(refuse(WRONG_PROGRAM)) }
+}
+
+impl Account {
+    /// `Account<T>`: this program owns it, and it holds a `T`.
+    #[inline(always)]
+    pub fn load_anchor<T: AnchorState>(&self, program: &Address) -> Result<&T, u64> {
+        self.holds_anchor::<T>(program, T::TAG)?;
+        // `AnchorState` says that any bytes are a `T`, at any address, and the length is checked.
+        Ok(unsafe { &*(self.data().as_ptr().add(8) as *const T) })
+    }
+
+    /// `load_anchor`, to change it.
+    #[inline(always)]
+    pub fn load_anchor_mut<T: AnchorState>(&mut self, program: &Address) -> Result<&mut T, u64> {
+        self.holds_anchor::<T>(program, T::TAG)?;
+        Ok(unsafe { &mut *(self.data_mut().as_mut_ptr().add(8) as *mut T) })
+    }
+
+    /// Fills in a new account. It's an error if it already holds something.
+    #[inline(always)]
+    pub fn store_anchor<T: AnchorState>(&mut self, program: &Address, value: T) -> Result<(), u64> {
+        self.holds_anchor::<T>(program, [0; 8])?;
+        let data = self.data_mut().as_mut_ptr();
+        unsafe {
+            *(data as *mut [u8; 8]) = T::TAG;
+            *(data.add(8) as *mut T) = value;
+        }
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn holds_anchor<T: AnchorState>(&self, program: &Address, tag: [u8; 8]) -> Result<(), u64> {
+        if !same(self.owner(), program) {
+            let unused = self.lamports() == 0 && same(self.owner(), &SYSTEM);
+            return Err(if unused { NOT_INITIALIZED } else { NOT_THIS_PROGRAM });
+        }
+        let data = self.data();
+        if data.len() < 8 {
+            return Err(refuse(NO_TAG));
+        }
+        let found = unsafe { (data.as_ptr() as *const u64).read_unaligned() };
+        if found != u64::from_le_bytes(tag) {
+            return Err(refuse(WRONG_TAG));
+        }
+        // Like Anchor, it accepts an account that is longer than it needs to be.
+        if align_of::<T>() != 1 || (data.len() as u64) < T::SPACE {
+            return Err(refuse(BAD_STATE));
+        }
+        Ok(())
+    }
+}
+
+/// Only `anchor_state!` uses this.
+pub const fn plain<T: Plain>() {}
+
+/// Runs one instruction of `anchor_instructions!`, on the data after its tag.
+///
+/// # Safety
+/// As for `parse_listed`, and the data has at least eight bytes.
+#[inline(always)]
+pub unsafe fn instruction<'a, const N: usize>(
+    input: *mut u8,
+    data: *const u8,
+    run: impl FnOnce(Input<'a, N>) -> Result<(), u64>,
+) -> u64 {
+    match parse_listed::<N>(input, data) {
+        Ok(i) => match run(Input { accounts: i.accounts, data: &i.data[8..], program: i.program }) {
+            Ok(()) => 0,
+            Err(e) => e,
+        },
+        Err(e) => e,
+    }
+}
+
+/// `instructions!`, with the tags that Anchor's IDL lists as each instruction's `discriminator`.
+#[macro_export]
+macro_rules! anchor_instructions {
+    ($($tag:expr => $run:path),* $(,)?) => {
+        /// # Safety
+        /// Only the runtime may call it.
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn entrypoint(input: *mut u8, data: *const u8) -> u64 {
+            // The runtime puts the data's length just before it.
+            if unsafe { *(data.sub(8) as *const u64) } < 8 {
+                return $crate::refuse($crate::anchor::NO_INSTRUCTION);
+            }
+            let tag = unsafe { (data as *const u64).read_unaligned() };
+            $(
+                if tag == const { u64::from_le_bytes($tag) } {
+                    return unsafe { $crate::anchor::instruction(input, data, $run) };
+                }
+            )*
+            $crate::refuse($crate::anchor::NO_INSTRUCTION)
+        }
+    };
+}
+
+/// `state!`, with the tag that Anchor's IDL lists as the account's `discriminator`.
+#[macro_export]
+macro_rules! anchor_state {
+    ($(#[$about:meta])* $sees:vis struct $name:ident = $tag:expr; {
+        $($(#[$note:meta])* $field:ident: $type:ty),* $(,)?
+    }) => {
+        $(#[$about])*
+        #[derive(Clone, Copy)]
+        #[repr(C)]
+        $sees struct $name {
+            $($(#[$note])* pub $field: $type),*
+        }
+        const _: () = { $($crate::anchor::plain::<$type>();)* };
+        unsafe impl $crate::anchor::AnchorState for $name {
+            const TAG: [u8; 8] = $tag;
+            const SPACE: u64 = 8 + core::mem::size_of::<$name>() as u64;
+        }
+    };
+}

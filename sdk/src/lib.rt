@@ -2,6 +2,7 @@
 #![dialect(Rust)]
 #![targets("x86_64-linux")]
 
+pub mod anchor;
 pub mod args;
 pub mod cpi;
 mod extensions;
@@ -17,7 +18,7 @@ mod walk;
 
 pub use args::Args;
 pub use input::{instruction, parse, parse_listed, Account, Input};
-pub use state::{I64, U64};
+pub use state::{I64, U32, U64};
 
 pub type Address = [u8; 32];
 
