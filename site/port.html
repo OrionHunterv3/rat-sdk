@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Port an Anchor program to rat-sdk</title>
+<meta name="description" content="Paste a GitHub link to an Anchor program and get a rat-sdk project: its accounts, its tags and its checks.">
+<meta property="og:title" content="Paste an Anchor program. Get it in rat-sdk.">
+<meta property="og:description" content="It reads the source in your browser, and writes the accounts, the tags and the checks.">
+<meta property="og:url" content="https://ratsdk.fun/port/">
+<meta property="og:image" content="https://ratsdk.fun/port/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#0b0d11">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
+{{STYLE}}
+<style>
+nav, main { max-width: 1080px }
+main { padding-top: 72px }
+h1 { max-width: 760px; margin: 0; color: var(--strong); font-size: clamp(34px, 5.6vw, 60px); line-height: 1.06; letter-spacing: -.035em; font-weight: 600; text-wrap: balance }
+h1 em { color: var(--red); font-style: normal }
+.lead { max-width: 600px; margin: 20px 0 32px; font-size: 19px }
+.ask { display: flex; gap: 8px; max-width: 760px; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: var(--shade); transition: border-color .15s, box-shadow .15s }
+.ask:focus-within { border-color: var(--red); box-shadow: 0 0 0 4px var(--wash) }
+.ask input { flex: 1; min-width: 0; padding: 10px 14px; border: 0; outline: 0; background: none; color: var(--strong); font-size: 17px }
+.ask input::placeholder { color: var(--soft) }
+.ask .do { padding: 10px 24px; border-radius: 10px }
+.under { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 760px; margin: 16px 0 0; color: var(--soft); font-size: 14px }
+.link { padding: 5px 4px; border: 0; background: none; color: var(--soft); font-size: 14px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px }
+.link:hover { color: var(--strong) }
+#paste { display: none; max-width: 760px; margin-top: 16px }
+#paste.on { display: block }
+#paste textarea { display: block; width: 100%; height: 220px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; outline: 0; background: var(--shade); color: var(--strong); font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical }
+#paste textarea:focus { border-color: var(--red) }
+#say { min-height: 26px; margin: 18px 0 0; color: var(--soft) }
+#say.bad { color: var(--red) }
+#choose { display: flex; flex-wrap: wrap; gap: 8px; max-height: 200px; margin-top: 12px; overflow-y: auto }
+#result { display: none; margin-top: 36px }
+#result.on { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; animation: rise .45s cubic-bezier(.2, .8, .2, 1) }
+@keyframes rise { from { opacity: 0; transform: translateY(18px) } }
+.window { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--shade) }
+.window header { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-color: var(--line) }
+#file { flex: 1; min-width: 0; overflow: hidden; color: var(--strong); font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap }
+.swap { display: flex; padding: 3px; border-radius: 9px; background: var(--line) }
+.swap button { padding: 4px 13px; border: 0; border-radius: 7px; background: none; color: var(--soft); font-size: 13px; transition: background .15s, color .15s }
+.swap button[aria-pressed=true] { background: var(--back); color: var(--strong) }
+#stage pre, #each, #choose { scrollbar-width: thin; scrollbar-color: var(--dot) transparent }
+#stage { position: relative; height: min(66vh, 620px); --y: 0px }
+#stage pre { position: absolute; inset: 0; padding: 18px; overflow: auto; border: 0; border-radius: 0; color: var(--text); font-size: 12.5px; line-height: 1.65; tab-size: 4 }
+#stage[data-show=before] #after, #stage[data-show=after] #before { visibility: hidden }
+#stage[data-show=run] pre { overflow: hidden }
+#stage[data-show=run] #before { clip-path: inset(var(--y) 0 0 0) }
+#stage[data-show=run] #after { clip-path: inset(0 0 calc(100% - var(--y)) 0) }
+#beam { display: none; position: absolute; left: 0; right: 0; top: var(--y); height: 2px; background: var(--red); box-shadow: 0 0 26px 5px color-mix(in srgb, var(--red) 55%, transparent) }
+#stage[data-show=run] #beam { display: block }
+#rat { overflow: visible; position: absolute; bottom: -12px; left: var(--x, 0); width: 74px; height: 65px; color: var(--red) }
+.k { color: var(--strong); font-weight: 500 } .s { color: var(--up) } .c { color: var(--soft) } .n { color: var(--up) } .t { display: inline-block; min-width: 100%; margin: 0 -18px; padding: 0 18px; box-sizing: content-box; background: var(--wash); color: var(--red) }
+.side > * + * { margin-top: 20px }
+.score { display: flex; gap: 30px }
+.score b { display: block; color: var(--strong); font-size: 46px; line-height: 1; letter-spacing: -.04em; font-weight: 600; font-variant-numeric: tabular-nums }
+.score div:first-child b { color: var(--red) }
+.score span { display: block; margin-top: 7px; color: var(--soft); font-size: 14px; line-height: 1.35 }
+.side #each { margin: 24px 0 0; padding: 0; max-width: none; list-style: none; max-height: 340px; overflow-y: auto }
+#each li { margin: 0 }
+#each button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--strong); font-size: 14px; text-align: left }
+#each button:hover .name { color: var(--red) }
+#each .name { flex: 1; min-width: 0; overflow: hidden; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; transition: color .15s }
+#each small { flex: none }
+#each circle { fill: none; stroke: var(--line); stroke-width: 3.5 }
+#each circle + circle { stroke: var(--red); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset .9s cubic-bezier(.2, .8, .2, 1) }
+#each .full circle + circle { stroke: var(--up) }
+.go { display: grid; gap: 8px }
+.go .do { padding: 12px 18px; border-radius: 10px }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.side p { margin-bottom: 0; color: var(--soft); font-size: 14px; line-height: 1.5 }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px }
+.three p { margin: 6px 0 0; font-size: 15px }
+.three strong { font-size: 17px }
+@media (max-width: 860px) { #result.on { grid-template-columns: minmax(0, 1fr) } .three { grid-template-columns: 1fr; gap: 20px } #stage { height: 56vh } }
+@media (max-width: 560px) { .ask { flex-direction: column } .ask .do { padding: 13px } .lead { font-size: 17px } #stage pre { font-size: 11.5px } }
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<h1>Paste an Anchor program. <em>Get it in rat-sdk.</em></h1>
+<p class="lead">It reads the source in your browser, then writes the accounts, the tags and the checks. You write what each instruction does.</p>
+<noscript><p>This page needs JavaScript.</p></noscript>
+<form class="ask" id="ask">
+<input id="link" name="p" aria-label="GitHub link to an Anchor program" placeholder="github.com/you/your-anchor-program" autocomplete="off" autocapitalize="off" spellcheck="false">
+<button class="do" id="go">Port it</button>
+</form>
+<div class="under">Try
+<button type="button" class="pick" data-try="tokens/escrow/anchor">Escrow</button>
+<button type="button" class="pick" data-try="tokens/token-fundraiser/anchor">Fundraiser</button>
+<button type="button" class="pick" data-try="tokens/token-swap/anchor">Token swap</button>
+<button type="button" class="pick" data-try="basics/counter/anchor">Counter</button>
+<button type="button" class="link" id="open-paste" aria-expanded="false" aria-controls="paste">or paste the code</button>
+</div>
+<div id="paste"><textarea id="source" aria-label="The program’s source" spellcheck="false" placeholder="lib.rs, and any other files with its accounts and state, one after the other"></textarea>
+<div class="row"><button type="button" class="do" id="go-paste">Port this code</button></div></div>
+<p id="say" role="status"></p>
+<div id="choose"></div>
+
+<section id="result" aria-label="The port">
+<div class="window">
+<header><span id="file"></span><div class="swap"><button type="button" data-show="before" aria-pressed="false">Anchor</button><button type="button" data-show="after" aria-pressed="true">rat-sdk</button></div></header>
+<div id="stage" data-show="after"><pre id="before" tabindex="0"></pre><pre id="after" tabindex="0"></pre><div id="beam"><svg id="rat" viewBox="40 60 432 380" aria-hidden="true"><g fill="currentColor">
+<path d="M492 236 C470 212 442 202 412 203 C376 204 346 194 312 182 C260 164 204 176 178 220 C152 226 128 222 104 206 L92 224 C116 242 144 251 172 248 C172 266 164 280 146 292 L104 316 L118 334 L172 316 C200 306 222 296 240 278 C274 288 312 288 344 274 L352 302 L394 330 L410 314 L384 290 L382 264 C396 260 408 256 418 250 C446 257 474 253 492 236Z"/>
+<path d="M95 199 C89 194 83 189 77 184 L62 199 C69 206 76 212 83 217Z"/>
+<path d="M69 178 C62 173 55 169 47 167 L38 179 C44 183 50 188 55 193Z"/>
+<path d="M39 164 C32 162 25 162 17 164 C23 167 27 170 31 174Z"/>
+<path d="M330 290 L318 318 L346 350 L366 338 L346 314 L352 292Z"/>
+<path d="M216 308 L188 330 L176 362 L198 366 L212 340 L250 308 L244 294Z"/>
+<path d="M360 198 C330 188 314 154 330 124 C368 124 400 156 400 196 C390 212 372 210 360 198Z" stroke="#e8553a" stroke-width="10" stroke-linejoin="round"/>
+</g></svg></div></div>
+</div>
+<div class="side">
+<div class="score"><div><b id="checks">0</b><span>checks written</span></div><div><b id="left">0</b><span>checks left for you,<br>marked in the code</span></div></div>
+<ul id="each"></ul>
+<div class="go">
+<button type="button" class="do" id="zip">Download the project</button>
+<div class="pair"><button type="button" class="do plain" id="copy">Copy code</button><button type="button" class="do plain" id="share">Copy link</button></div>
+</div>
+<p>What each instruction does is still yours to write, and it refuses to run until you have. Read all of it before you deploy.</p>
+</div>
+</section>
+
+<h2>What it does</h2>
+<div class="three">
+<div><strong>Keeps your clients</strong><p>The same instruction tags, account layouts and Anchor error codes, so what calls your program can stay as it is.</p></div>
+<div><strong>Says what it can’t do</strong><p>A constraint it doesn’t know is listed inside the instruction. It’s never dropped quietly.</p></div>
+<div><strong>Gets tested</strong><p><a href="https://github.com/fwmu/rat-sdk/actions/workflows/ports.yml">GitHub</a> ports 36 Anchor examples and builds each one. Two, once written, pass their original tests.</p></div>
+</div>
+<h2>Why bother</h2>
+<p>We finished <a href="https://github.com/fwmu/rat-sdk/tree/main/ports">four small programs</a> by hand. They came out 30 to 48 times smaller than in Anchor, and adding one to a counter went from 1,241 compute units to 39.</p>
+<p>What differs from Anchor: an instruction takes exactly its accounts, with no extra or repeated ones, and a frozen token account is refused. rat-sdk is experimental and unaudited.</p>
+</main>
+<script src="../theme.js"></script>
+<script type="module" src="page.js"></script>
+</body>
+</html>

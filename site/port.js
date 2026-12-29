@@ -317,6 +317,8 @@ function instruction(it, program, states, uses, count) {
         refuseUnless(`${use("same")}(${a.name}.key(), &pda::find(&[${associated.authority}, ${key}, ${associated.mint}], &token::ASSOCIATED)?.0)`, 2009);
       }
     }
+    // `Program<Token>` has checked this already.
+    if (a.kind === "Program" && a.of === "Token") for (const r of a.rules) if (/^address\s*=\s*(\w+::)*(token::ID|spl_token::id\(\))$/.test(r)) done(r);
     const fixed = a.rules.find((r) => /^address\s*=/.test(r));
     const [, at, wrong] = /^address\s*=\s*([\w.()]+)\s*(?:@\s*([\s\S]+))?$/.exec(fixed ?? "") ?? [];
     const why = wrong ? program.errors.get(wrong.split("::").at(-1).trim()) : 2012;

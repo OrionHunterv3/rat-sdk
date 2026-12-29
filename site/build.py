@@ -144,3 +144,18 @@ if built.is_dir():
         listing = listing.replace("{{" + key + "}}", value)
     assert "{{" not in listing
     (out / "programs" / "index.html").write_text(listing)
+
+# The page that ports Anchor programs, and what a project from it starts with.
+(out / "port").mkdir()
+style = page[page.index("<style>"):page.index("</style>") + 8]
+(out / "port" / "index.html").write_text((here / "port.html").read_text().replace("{{STYLE}}", style))
+for file, to in {"port.js": "port.js", "port-page.js": "page.js", "zip.js": "zip.js", "port-card.png": "card.png"}.items():
+    shutil.copy(here / file, out / "port" / to)
+start = here.parent / "ports/counter"
+manifest = (start / "Cargo.toml").read_text()
+at = f'git = "{REPO}", ' + (f'rev = "{commit}"' if commit else 'branch = "main"')
+manifest, n = re.subn(r'path = "../../[\w-]+"', at, re.sub(r'(?m)^name = .*$', 'name = "NAME"', manifest))
+assert n == 2
+(out / "port" / "Cargo.toml.txt").write_text(manifest)
+for file in ("build.rs", "solana.rs"):
+    shutil.copy(start / file, out / "port" / f"{file}.txt")
