@@ -9,3 +9,4 @@ frameworks/blood/*.so
 frameworks/lean/*.so
 bench/launchpad.json
 starter/npm/template/
+__pycache__/

@@ -58,7 +58,7 @@ for (const p of parts) {
 mend();
 whole();
 
-const NAMES = { rules: "the vault’s money rules", checks: "who may use the vault", curve: "the launchpad’s prices", swap: "the swap pool’s math", staking: "the staking rules", extensions: "which coins are refused", escrow: "the escrow’s checks", walk: "finding the accounts" };
+const NAMES = { rules: "the vault’s money rules", checks: "who may use the vault", curve: "the launchpad’s prices", swap: "the swap pool’s math", staking: "the staking rules", extensions: "which coins are refused", escrow: "the escrow’s checks", walk: "finding the accounts", piggy: "the piggy bank’s rules" };
 const cells = data.broken.map(([crate, fn], i) => {
   const c = make("li", { title: `${NAMES[crate] || crate}: ${fn}` });
   c.onmouseenter = c.onclick = () => { $("cell-note").textContent = `${i + 1}: a mistake in ${fn}, from ${NAMES[crate] || crate}. Refused.`; };

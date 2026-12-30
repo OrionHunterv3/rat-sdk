@@ -184,3 +184,14 @@ assert "{{" not in race
 (out / "race" / "index.html").write_text(race)
 shutil.copy(here / "race-page.js", out / "race" / "page.js")
 shutil.copy(here / "race-card.png", out / "race" / "card.png")
+
+# The piggy bank. It runs the proven rules, which CI compiles for the browser.
+wasm = Path(sys.argv[1]).with_name("piggy.wasm")
+assert wasm.exists() or not os.environ.get("CI"), "the piggy bank has no rules"
+(out / "piggy").mkdir()
+(out / "piggy" / "index.html").write_text((here / "piggy.html").read_text().replace("{{STYLE}}", style))
+shutil.copy(here / "piggy-page.js", out / "piggy" / "page.js")
+shutil.copy(here / "piggy-scene.js", out / "piggy" / "scene.js")
+shutil.copy(here / "piggy-card.png", out / "piggy" / "card.png")
+if wasm.exists():
+    shutil.copy(wasm, out / "piggy" / "rules.wasm")

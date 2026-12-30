@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make a piggy bank. Then try to rob it.</title>
+<meta name="description" content="Pick the rules in plain English, then let thieves at it. No code, no wallet, play money.">
+<meta property="og:title" content="Make a piggy bank. Then try to rob it.">
+<meta property="og:description" content="Pick the rules in plain English, then let thieves at it. No code, no wallet, play money.">
+<meta property="og:url" content="https://ratsdk.fun/piggy/">
+<meta property="og:image" content="https://ratsdk.fun/piggy/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#0b0d11">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
+{{STYLE}}
+<style>
+nav, main { max-width: 1080px }
+main { padding-top: 34px }
+h1 { margin: 0; color: var(--strong); font-size: clamp(32px, 5vw, 50px); line-height: 1.06; letter-spacing: -.035em; font-weight: 600; text-wrap: balance }
+h1 em { color: var(--red); font-style: normal }
+.lead { max-width: 560px; margin: 14px 0 26px; font-size: 18px }
+#rules { margin: 0; padding: 0; max-width: none; list-style: none; border-top: 1px solid var(--line) }
+#rules li { display: flex; align-items: center; gap: 14px; min-height: 66px; margin: 0; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 18px; line-height: 1.7 }
+#rules li.on { color: var(--strong) }
+#rules label { flex: 1 }
+#rules input[type=checkbox] { flex: none; appearance: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: var(--line); cursor: pointer; transition: background .15s; position: relative }
+#rules input[type=checkbox]::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .18s cubic-bezier(.2,.9,.3,1) }
+#rules input[type=checkbox]:checked { background: var(--red) } #rules input[type=checkbox]:checked::after { transform: translateX(18px) }
+#rules select, #rules input[type=number] { font: inherit; color: inherit; background: transparent; border: 0; border-bottom: 2px solid var(--dot); border-radius: 0; padding: 0 2px; margin: 0 2px }
+#rules input[type=number] { width: 72px; text-align: center }
+#rules :focus-visible { outline: 2px solid var(--red); outline-offset: 3px }
+.go { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 0 }
+.go .do { padding: 12px 26px; border-radius: 10px }
+#thieves { margin: 22px 0 0; padding: 0; max-width: none; list-style: none }
+#thieves li { display: grid; grid-template-columns: 1fr auto; gap: 2px 18px; margin: 0; padding: 14px 0; border-bottom: 1px solid var(--line) }
+@keyframes land { from { opacity: 0; transform: translateY(8px) } } #thieves li { animation: land .3s cubic-bezier(.2,.9,.3,1) }
+#thieves b { color: var(--strong); font-weight: 500; font-size: 17px }
+#thieves i { font-style: normal; font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; color: var(--up) } #thieves .lost i { color: var(--red) }
+#thieves small { grid-column: 1 / -1; font-size: 15px }
+#sum { min-height: 34px; margin: 22px 0 0; color: var(--strong); font-size: clamp(22px, 3vw, 28px); line-height: 1.25; letter-spacing: -.02em; font-weight: 600; max-width: none }
+.play { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr); gap: 40px; align-items: center }
+.scene { position: relative }
+#stage { display: block; width: 100%; height: 440px; -webkit-mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); touch-action: pan-y; cursor: grab } #stage:active { cursor: grabbing }
+.flat { display: none }
+#inside { position: absolute; top: 0; left: 0; color: var(--strong); font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -.035em; font-variant-numeric: tabular-nums } #inside.lost { color: var(--red) }
+#who { position: absolute; top: 48px; left: 0; margin: 0; color: var(--soft); font-size: 17px }
+#rules li { font-size: 17px; min-height: 60px }
+@media (max-width: 860px) { .play { grid-template-columns: 1fr; gap: 8px } #stage { height: 300px } #inside { font-size: 32px } #who { top: 38px; font-size: 16px } #rules li { font-size: 16px } #rules input[type=number] { width: 52px } }
+@media (prefers-reduced-motion: reduce) { #thieves li { animation: none } }
+#dare { display: none } #dare.on { display: inline-block }
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="../race/">race</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<h1 id="title">Make a piggy bank. <em>Then try to rob it.</em></h1>
+<p class="lead" id="lead">Pick your rules. No code, no wallet, and it’s play money. Then we send in the thieves, and one of them has your key.</p>
+<noscript><p>This page needs JavaScript.</p></noscript>
+<div class="play">
+<div class="scene"><canvas id="stage" role="img" aria-label="A piggy bank, and a rat that tries to rob it"></canvas><span id="inside"></span><p id="who"></p></div>
+<div><ul id="rules">
+<li class="on"><label>There’s <input type="number" id="holds" min="1" max="1000" value="5" aria-label="SOL inside"> SOL inside</label></li>
+<li><label for="r-lock">Nobody opens it for <select id="lock" aria-label="Locked for"><option value="7">a week</option><option value="30">a month</option><option value="365">a year</option></select></label><input type="checkbox" id="r-lock"></li>
+<li><label for="r-most">I can only take <input type="number" id="most" min="0.1" max="1000" step="0.1" value="1" aria-label="SOL a day"> SOL a day</label><input type="checkbox" id="r-most"></li>
+<li><label for="r-friend">A friend has to say yes too</label><input type="checkbox" id="r-friend"></li>
+<li><label for="r-heir">If I vanish for <select id="quiet" aria-label="Away for"><option value="180">six months</option><option value="365" selected>a year</option></select>, someone I choose gets it</label><input type="checkbox" id="r-heir"></li>
+</ul>
+<div class="go"><button type="button" class="do" id="rob">Send in the thieves</button><button type="button" class="do" id="dare">Dare a friend</button></div></div>
+</div>
+<p id="sum" role="status"></p>
+<ol id="thieves"></ol>
+
+<h2>Why you can trust the rules</h2>
+<p>A machine has proven them, for every amount and every date, and not only the ones we thought of trying. That’s <a href="https://github.com/anthropics/rattle">Rattle</a>, the language they’re written in. This page runs <a href="https://github.com/fwmu/rat-sdk/blob/main/piggy/rules.rt">the same code</a> that was proven.</p>
+<p class="note" style="max-width:none">The proof covers the rules, not this page around them. It’s a game for now: there is no real SOL here, and nothing is on Solana yet.</p>
+</main>
+<script src="../theme.js"></script>
+<script>const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;</script>
+<script src="scene.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

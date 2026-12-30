@@ -254,7 +254,7 @@ jobs:
           copy starter starter/template/src
           cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...
       - name: Prove the rules
-        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve //swap //staking //extensions //escrow
+        run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve //swap //staking //extensions //escrow //piggy
       - name: Broken code must not prove
         run: |
           cd proofs
@@ -299,6 +299,10 @@ jobs:
           broken escrow are_right 's/ || !same(second, wanted_second)//'
           broken escrow may_take 's/price > most || //'
           broken escrow may_take 's/now > until/until > now/'
+          broken piggy may_take 's/now < opens/now <= opens/'
+          broken piggy may_take 's/if needs_friend/if !needs_friend/'
+          broken piggy may_take 's/amount > most - spent/amount > most/'
+          broken piggy may_inherit 's/away < quiet || //'
           broken walk next 's/at + 10336/at + 10328/'
           broken walk walk '0,/return None;/s///'
           # The counterexample is an address equal to the one before it.
@@ -322,6 +326,13 @@ jobs:
           name: results
       - run: |
           price=$(curl -sf --retry 5 --retry-all-errors https://api.coinbase.com/v2/prices/SOL-USD/spot | jq -er .data.amount)
+          rustup target add wasm32-unknown-unknown
+          rustc --edition 2021 -O -C strip=symbols -C panic=abort --target wasm32-unknown-unknown --crate-type cdylib piggy/web.rs -o piggy.wasm
+          node -e 'WebAssembly.instantiate(require("fs").readFileSync("piggy.wasm")).then(({ instance: { exports: r } }) => {
+            const take = (owner, friend, now, amount) => r.may_take(owner, 1, friend, now, 100n, amount, 50n, 3n, 10n);
+            const got = [take(0, 1, 100n, 7n), take(1, 0, 100n, 7n), take(1, 1, 99n, 7n), take(1, 1, 100n, 51n), take(1, 1, 100n, 8n), take(1, 1, 100n, 7n), r.may_inherit(1, 9n, 0n, 10n), r.may_inherit(1, 10n, 0n, 10n)].join();
+            if (got !== "10,11,12,13,14,0,15,0") throw got;
+          })'
           python3 site/build.py results.json "$price"
       - uses: actions/upload-pages-artifact@v3
         with:
