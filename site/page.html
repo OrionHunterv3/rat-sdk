@@ -32,7 +32,7 @@ body { margin: 0; background: var(--back); color: var(--text); font: 16px/1.6 sy
 header { border-bottom: 1px solid var(--line) }
 nav, main { max-width: 860px; margin: 0 auto; padding: 0 24px }
 nav { display: flex; align-items: center; gap: 22px; height: 60px }
-nav .home { display: flex; align-items: center; gap: 10px; margin-right: auto; color: var(--strong); font-weight: 500 }
+nav .home { display: flex; align-items: center; gap: 10px; margin-right: auto; color: var(--strong); font-weight: 500; white-space: nowrap }
 nav a { color: var(--soft); text-decoration: none }
 nav a:hover { color: var(--strong) }
 main { padding-top: 64px; padding-bottom: 96px }
@@ -163,12 +163,13 @@ input[type=range] { display: block; width: 100%; margin: 8px 0 0; accent-color: 
 @media (max-width: 640px) { .box { padding: 16px } .slides { grid-template-columns: 1fr } .slides { gap: 16px } .bar { grid-template-columns: 134px 1fr; gap: 10px; font-size: 14px } .bar .times { display: none } .path small { display: none } .cells { grid-template-columns: repeat(12, 1fr) } .code { font-size: 12px } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important } }
 pre { margin: 0; padding: 18px 20px; overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; color: var(--strong); font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace }
-@media (max-width: 560px) { nav { gap: 16px } main { padding-top: 40px } .intro { font-size: 18px } h2 { margin-top: 48px } nav .in-page { display: none } table { font-size: 14px } thead th { font-size: 12px } th, td { padding-left: 12px } th:first-child { position: sticky; left: 0; background: var(--back) } tbody th div { gap: 8px } img { width: 20px; height: 20px } td + td + td { padding-left: 10px } table small { display: none } pre { font-size: 12px; padding: 14px } }
+@media (max-width: 760px) { nav .in-page { display: none } }
+@media (max-width: 560px) { nav { gap: 16px } nav.two-rows { flex-wrap: wrap; gap: 0 14px; height: auto; padding-top: 12px; padding-bottom: 8px } .two-rows .home { order: -2; width: calc(100% - 60px) } .two-rows #lamp { order: -1 } .two-rows a:not(.home) { padding: 8px 0 } main { padding-top: 40px } .intro { font-size: 18px } h2 { margin-top: 48px } table { font-size: 14px } thead th { font-size: 12px } th, td { padding-left: 12px } th:first-child { position: sticky; left: 0; background: var(--back) } tbody th div { gap: 8px } img { width: 20px; height: 20px } td + td + td { padding-left: 10px } table small { display: none } pre { font-size: 12px; padding: 14px } }
 </style>
 </head>
 <body>
 <script>document.documentElement.classList.add("js")</script>
-<header><nav>
+<header><nav class="two-rows">
 <a class="home" href="./"><img src="logo.svg" alt="" width="28" height="28">rat-sdk</a>
 <a href="race/">race</a>
 <a href="piggy/">piggy</a>
