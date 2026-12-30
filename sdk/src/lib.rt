@@ -5,10 +5,12 @@
 pub mod anchor;
 pub mod args;
 pub mod cpi;
+mod base58;
 mod extensions;
 pub mod input;
 pub mod log;
 pub mod pda;
+pub mod rest;
 pub mod state;
 pub mod system;
 pub mod sysvar;
@@ -17,8 +19,10 @@ pub mod tokens;
 mod walk;
 
 pub use args::Args;
-pub use input::{instruction, parse, parse_listed, Account, Input};
-pub use state::{I64, U32, U64};
+pub use base58::address;
+pub use input::{instruction, parse, parse_listed, Account, Input, Takes};
+pub use rest::{InputRest, Rest};
+pub use state::{I64, U16, U32, U64};
 
 pub type Address = [u8; 32];
 
@@ -65,6 +69,8 @@ pub const ERR_EXTENSION: u64 = 9;
 /// }
 /// fn open(input: Input<3>) -> Result<(), u64> { .. }
 /// ```
+///
+/// A function that takes `InputRest<N>` accepts any number of accounts after the first `N`.
 #[macro_export]
 macro_rules! instructions {
     ($($tag:literal => $run:path),* $(,)?) => {

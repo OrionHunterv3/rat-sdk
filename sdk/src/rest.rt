@@ -1,0 +1,159 @@
+//! Accounts after the ones that an instruction names, such as the route of a swap.
+//!
+//! These may repeat, or be one of the named accounts again. So they can only be read while the
+//! named ones are borrowed too, and only be passed on while nothing is. The compiler checks that,
+//! and it costs nothing when the program runs.
+use core::{marker::PhantomData, mem::MaybeUninit};
+
+use crate::{cpi::{self, Info, Meta}, refuse, same, walk::listed, Account, Address, ERR_ACCOUNTS, ERR_DUPLICATE};
+
+/// How many accounts `forward` passes on at most. More would not fit in a stack frame.
+pub const MOST: usize = 64;
+
+/// `Input`, for an instruction that takes `N` accounts and then any number of others.
+pub struct InputRest<'a, const N: usize> {
+    /// All of these are distinct.
+    pub accounts: [Account; N],
+    pub rest: Rest<'a, N>,
+    pub data: &'a [u8],
+    pub program: &'a Address,
+}
+
+/// The accounts after the first `N`.
+///
+/// There are never two sets of `N` accounts in one instruction, so the `named` that each call
+/// below takes can only be the ones that came with it.
+pub struct Rest<'a, const N: usize> {
+    /// The address of each account, that of the named ones first.
+    list: *const usize,
+    len: usize,
+    _input: PhantomData<&'a Account>,
+}
+
+impl<'a, const N: usize> Rest<'a, N> {
+    #[inline(always)]
+    pub fn len(&self) -> usize {
+        self.len
+    }
+    #[inline(always)]
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// Account number `i` of the rest.
+    #[inline(always)]
+    pub fn get<'b>(&'b self, _named: &'b [Account; N], i: usize) -> Result<&'b Account, u64> {
+        if i >= self.len {
+            return Err(refuse(ERR_ACCOUNTS));
+        }
+        // An `Account` is only its address. Whatever it repeats is borrowed as shared too.
+        Ok(unsafe { &*(self.list.add(N + i) as *const Account) })
+    }
+
+    /// Calls `program` with `K` accounts. Each entry of `pass` is a number, if the callee may
+    /// write to that account, and if it signs. The named accounts are 0 to `N - 1`, and the rest follow.
+    #[inline(always)]
+    pub fn invoke<const K: usize>(
+        &self,
+        _named: &mut [Account; N],
+        program: &Address,
+        pass: [(usize, bool, bool); K],
+        data: &[u8],
+        signers: &[&[&[u8]]],
+    ) -> Result<(), u64> {
+        some(program, unsafe { core::slice::from_raw_parts(self.list as *const Account, N + self.len) }, &pass, data, signers)
+    }
+
+    /// Calls `program` with every account from number `from` of the rest on, in order. The callee
+    /// may write to those that this instruction may write to. Only `signer` signs, with `seeds`.
+    ///
+    /// Someone else chose these accounts. Check afterwards what the call did.
+    #[inline(always)]
+    pub fn forward(
+        &self,
+        _named: &mut [Account; N],
+        from: usize,
+        program: &Address,
+        signer: &Address,
+        data: &[u8],
+        seeds: &[&[u8]],
+    ) -> Result<(), u64> {
+        if from > self.len || self.len - from > MOST {
+            return Err(refuse(ERR_ACCOUNTS));
+        }
+        let accounts = unsafe { core::slice::from_raw_parts(self.list.add(N + from) as *const Account, self.len - from) };
+        with_metas(program, accounts, signer, data, seeds)
+    }
+}
+
+/// One copy for each `K`, since a program often makes many calls.
+#[inline(never)]
+fn some<const K: usize>(program: &Address, all: &[Account], pass: &[(usize, bool, bool); K], data: &[u8], signers: &[&[&[u8]]]) -> Result<(), u64> {
+    let mut metas = [const { MaybeUninit::<Meta>::uninit() }; K];
+    let mut infos = [const { MaybeUninit::<Info>::uninit() }; K];
+    let mut i = 0;
+    while i < K {
+        let Some(a) = all.get(pass[i].0) else {
+            return Err(refuse(ERR_ACCOUNTS));
+        };
+        metas[i] = MaybeUninit::new(Meta::new(a, pass[i].1, pass[i].2));
+        infos[i] = MaybeUninit::new(cpi::info(a));
+        i += 1;
+    }
+    // All of them are filled in.
+    let (metas, infos) = unsafe {
+        (core::slice::from_raw_parts(metas.as_ptr() as *const Meta, K), core::slice::from_raw_parts(infos.as_ptr() as *const Info, K))
+    };
+    cpi::call(program, metas, infos, data, signers)
+}
+
+/// `accounts` has at most `MOST`. This and the next one each need most of a stack frame.
+#[inline(never)]
+fn with_metas(program: &Address, accounts: &[Account], signer: &Address, data: &[u8], seeds: &[&[u8]]) -> Result<(), u64> {
+    let mut metas = [const { MaybeUninit::<Meta>::uninit() }; MOST];
+    let mut i = 0;
+    while i < accounts.len() {
+        let a = &accounts[i];
+        metas[i] = MaybeUninit::new(Meta::new(a, a.is_writable(), same(a.key(), signer)));
+        i += 1;
+    }
+    // The first `i` are filled in.
+    with_infos(program, unsafe { core::slice::from_raw_parts(metas.as_ptr() as *const Meta, i) }, accounts, data, seeds)
+}
+
+#[inline(never)]
+fn with_infos(program: &Address, metas: &[Meta], accounts: &[Account], data: &[u8], seeds: &[&[u8]]) -> Result<(), u64> {
+    let mut infos = [const { MaybeUninit::<Info>::uninit() }; MOST];
+    let mut i = 0;
+    while i < accounts.len() {
+        infos[i] = MaybeUninit::new(cpi::info(&accounts[i]));
+        i += 1;
+    }
+    cpi::call(program, metas, unsafe { core::slice::from_raw_parts(infos.as_ptr() as *const Info, i) }, data, &[seeds])
+}
+
+/// Reads at least `N` accounts, the first `N` of which must be distinct.
+///
+/// # Safety
+/// As for `parse_listed`.
+#[inline(always)]
+pub unsafe fn parse_rest<'a, const N: usize>(input: *mut u8, data: *const u8) -> Result<InputRest<'a, N>, u64> {
+    let count = *(input as *const u64) as usize;
+    if count < N {
+        return Err(refuse(ERR_ACCOUNTS));
+    }
+    let len = *(data.sub(8) as *const u64) as usize;
+    let program = data.add(len) as *const Address;
+    // The list is aligned to eight bytes.
+    let end = program.add(1) as *const u8;
+    let list = end.add(end.align_offset(8));
+    let Some(found) = listed::<N>(list, 0) else {
+        return Err(refuse(ERR_DUPLICATE));
+    };
+    Ok(InputRest {
+        accounts: found.map(|at| Account::at(at)),
+        rest: Rest { list: list as *const usize, len: count - N, _input: PhantomData },
+        data: core::slice::from_raw_parts(data, len),
+        program: &*program,
+    })
+}

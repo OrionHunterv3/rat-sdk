@@ -232,7 +232,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install nightly --profile minimal -c miri -c rust-src
-      - run: cd sdk && cargo +nightly miri test
+      - run: |
+          cd sdk && set -o pipefail
+          cargo +nightly miri test 2>&1 | tee /tmp/miri || { echo "::error::$(grep -A 14 '^error' /tmp/miri | head -40 | sed ':a;N;$!ba;s/\n/%0A/g')"; exit 1; }
   proofs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180

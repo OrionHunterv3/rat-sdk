@@ -1,9 +1,20 @@
 # What changed
 
+## rat-sdk 0.4.0, 31 December 2026
+
+For programs that use many accounts, such as ones that swap through Jupiter. [hopSOL](https://github.com/hopsol-labs/hopsol) is the first.
+
+- `InputRest`: any number of accounts after the named ones. They may repeat, and the compiler makes sure that this is safe.
+- `rest.forward` passes up to 64 of them on to another program.
+- `part!`, for lists in a state, and `U16`.
+- `start` fills in a new account in place, for a state that is too big for the stack.
+- `address("…")`: addresses as text, worked out when you build.
+
 ## The npm package 0.4.0
 
 - `npx rat-sdk new` makes a vault for SOL, with its tests and a first proof that runs on GitHub. `--blank` starts smaller.
 - `npm test` builds the program first.
+
 
 ## rat-sdk 0.3.0 and rat-build 0.1.2, 31 December 2026
 

@@ -35,7 +35,7 @@ struct Instruction<'a> {
 }
 
 #[repr(C)]
-struct Info {
+pub(crate) struct Info {
     key: usize,
     lamports: usize,
     data_len: u64,
@@ -48,7 +48,7 @@ struct Info {
 }
 
 #[inline(always)]
-fn info(a: &Account) -> Info {
+pub(crate) fn info(a: &Account) -> Info {
     let at = a.header() as usize;
     Info {
         key: at + KEY,
@@ -114,7 +114,7 @@ pub(crate) fn invoke_three(
 }
 
 #[inline(always)]
-fn call(program: &Address, metas: &[Meta], infos: &[Info], data: &[u8], signers: &[&[&[u8]]]) -> Result<(), u64> {
+pub(crate) fn call(program: &Address, metas: &[Meta], infos: &[Info], data: &[u8], signers: &[&[&[u8]]]) -> Result<(), u64> {
     let call = Instruction {
         program,
         accounts: metas.as_ptr(),

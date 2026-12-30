@@ -24,6 +24,10 @@ impl<'a> Args<'a> {
         Ok(self.bytes::<1>()?[0])
     }
     #[inline(always)]
+    pub fn u16(&mut self) -> Result<u16, u64> {
+        Ok(u16::from_le_bytes(*self.bytes()?))
+    }
+    #[inline(always)]
     pub fn u64(&mut self) -> Result<u64, u64> {
         Ok(u64::from_le_bytes(*self.bytes()?))
     }
@@ -34,6 +38,11 @@ impl<'a> Args<'a> {
     #[inline(always)]
     pub fn address(&mut self) -> Result<&'a Address, u64> {
         self.bytes()
+    }
+    /// All that is left, such as another program's data.
+    #[inline(always)]
+    pub fn rest(self) -> &'a [u8] {
+        self.0
     }
     /// Call this last. It refuses data that is longer than expected.
     #[inline(always)]
