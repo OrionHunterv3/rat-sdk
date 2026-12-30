@@ -214,7 +214,8 @@ jobs:
           grep "the vault can lose SOL\|the owner's withdrawal can fail\|the prize can be taken" /tmp/why
       - run: |
           (cd bench/client && npm ci --silent && node calls.js ../../proofs/bytes/bounty.so ${{ github.run_number }} 4000) > /tmp/calls.json
-          /tmp/v/bin/python proofs/bytes/agree.py < /tmp/calls.json | tee -a "$GITHUB_STEP_SUMMARY"
+          /tmp/v/bin/python proofs/bytes/agree.py < /tmp/calls.json | tee /tmp/agree | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "::notice::$(tr '\n' ';' < /tmp/agree)"
   parser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

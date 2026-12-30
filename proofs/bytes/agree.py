@@ -10,11 +10,31 @@ import multiprocessing
 import sys
 from pathlib import Path as File
 from z3 import *
-from vault import DATA, NAMED, explore, word
+from vault import DATA, NAMED, explore
 
 so = File(sys.argv[1] if len(sys.argv) > 1 else File(__file__).with_name("bounty.so")).read_bytes()
-known = {}
-number = lambda t: simplify(t).as_long()
+known, needs = {}, {}
+
+
+def names(t):
+    """The unknowns in a formula. Each formula is looked at once, and `known` keeps it alive."""
+    if t.get_id() not in needs:
+        found, seen, todo = {}, set(), [t]
+        while todo:
+            x = todo.pop()
+            if x.get_id() in seen:
+                continue
+            seen.add(x.get_id())
+            if is_const(x) and x.decl().kind() == Z3_OP_UNINTERPRETED:
+                found[x.decl().name()] = x
+            todo += x.children()
+        needs[t.get_id()] = t, found
+    return needs[t.get_id()][1]
+
+
+def fill(t, call):
+    """The formula with this call's numbers in it."""
+    return simplify(substitute(t, *[(x, BitVecVal(call[n], x.size())) for n, x in names(t).items()]))
 
 
 def compare(c):
@@ -25,7 +45,7 @@ def compare(c):
     if shape not in known:
         known[shape] = explore(so, shape)
     vm, done = known[shape]
-    put = [(BitVec("count", 64), BitVecVal(len(keys), 64)), (BitVec("size", 64), BitVecVal(len(data), 64))]
+    put = {"count": len(keys), "size": len(data)}
     at, room = 0x400000008, {}
     for i, a in enumerate(before):
         if keys.index(a["key"]) < i:
@@ -34,16 +54,17 @@ def compare(c):
         d = bytes.fromhex(a["data"])
         raw = bytes([255, a["signer"], a["writable"], 0]) + bytes(4) + bytes.fromhex(a["key"]) + bytes.fromhex(a["by"]) + int(a["lamports"]).to_bytes(8, "little") + len(d).to_bytes(8, "little") + d
         room[i] = raw
-        put += [(BitVec(f"at{i}", 64), BitVecVal(at, 64))] + [(BitVec(f"acc{i}.{n}", 8), BitVecVal(raw[n] if n < len(raw) else 0, 8)) for n in range(NAMED)]
+        put |= {f"at{i}": at} | {f"acc{i}.{n}": raw[n] if n < len(raw) else 0 for n in range(NAMED)}
         at += DATA + (len(d) + 7) // 8 * 8 + 10240 + 8
-    put += [(BitVec("data", 64), BitVecVal(at + 8, 64))]
-    put += [(BitVec(f"data.{n}", 8), BitVecVal(data[n] if n < len(data) else 0, 8)) for n in range(9)]
-    put += [(BitVec(f"program.{n}", 8), BitVecVal(b, 8)) for n, b in enumerate(bytes.fromhex(c["program"]))]
-    fits = [(n, p, r0) for n, (p, r0) in enumerate(done) if all(is_true(simplify(substitute(q, *put))) for q in p.conds)]
+    put["data"] = at + 8
+    put |= {f"data.{n}": data[n] if n < len(data) else 0 for n in range(9)}
+    put |= {f"program.{n}": b for n, b in enumerate(bytes.fromhex(c["program"]))}
+    number = lambda t: fill(t, put).as_long()
+    fits = [(n, p, r0) for n, (p, r0) in enumerate(done) if all(is_true(fill(q, put)) for q in p.conds)]
     assert len(fits) == 1, (len(fits), c)
     n, p, r0 = fits[0]
     path = shape, n
-    r0 = number(substitute(r0, *put))
+    r0 = number(r0)
     if r0:
         if c["code"] == r0:
             return "both refuse, with the same error", path
@@ -54,11 +75,11 @@ def compare(c):
             return "both refuse: Solana at the first write to a read-only vault, the program a little later", path
     after, asked = {}, None
     for i, raw in room.items():
-        after[i] = bytearray(number(substitute(p.mem[f"acc{i}"][n], *put)) if n < NAMED else raw[n] for n in range(len(raw)))
+        after[i] = bytearray(number(p.mem[f"acc{i}"][n]) if n < NAMED else raw[n] for n in range(len(raw)))
     # Solana's own rules, which come after the program's. Each is worked out from the input alone.
     stop = [f"account {i} is read-only" for i in room if after[i] != room[i] and not before[i]["writable"]]
     if p.calls:
-        asked, user, vault = number(substitute(p.calls[0], *put)), before[0], before[1]
+        asked, user, vault = number(p.calls[0]), before[0], before[1]
         stop += ["the System program isn't there"] * (bytes(32).hex() not in keys)
         stop += ["the user can't pay: it's read-only"] * (not user["writable"]) + ["the vault is read-only"] * (not vault["writable"])
         stop += ["the user isn't a plain wallet"] * (user["by"] != bytes(32).hex() or user["data"] != "")
