@@ -1,0 +1,37 @@
+//! The rules of a piggy bank that anyone can set up without code. `proofs/piggy` proves this code.
+
+pub const NOT_SIGNED: u64 = 10;
+pub const NEEDS_FRIEND: u64 = 11;
+pub const STILL_LOCKED: u64 = 12;
+pub const TOO_MUCH: u64 = 13;
+pub const OVER_LIMIT: u64 = 14;
+pub const STILL_HERE: u64 = 15;
+
+/// What was taken out today. A new day starts 24 hours after the last one did.
+#[inline(always)]
+pub fn spent_today(now: i64, day: i64, spent: u64) -> u64
+{
+    if now.saturating_sub(day) >= 86_400 { 0 } else { spent }
+}
+
+/// Whether the owner may take `amount` out. `most` is the limit for a day, and 0 is no limit.
+#[inline(always)]
+pub fn may_take(owner: bool, needs_friend: bool, friend: bool, now: i64, opens: i64, amount: u64, balance: u64, spent: u64, most: u64) -> u64
+{
+    if !owner { return NOT_SIGNED; }
+    if needs_friend && !friend { return NEEDS_FRIEND; }
+    if now < opens { return STILL_LOCKED; }
+    if amount == 0 || amount > balance { return TOO_MUCH; }
+    if most > 0 && (spent > most || amount > most - spent) { return OVER_LIMIT; }
+    0
+}
+
+/// Whether the heir may have it all: only after the owner has been away for `quiet` seconds.
+#[inline(always)]
+pub fn may_inherit(heir: bool, now: i64, seen: i64, quiet: i64) -> u64
+{
+    if !heir { return NOT_SIGNED; }
+    let away = now.saturating_sub(seen);
+    if away < quiet || away < 0 { return STILL_HERE; }
+    0
+}

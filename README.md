@@ -176,8 +176,9 @@ Rattle checks these on each push.
   - A pool opens, or a stake is made, only if the right person signed and the numbers are within the limits that the reward math needs. That `unstake` passes those same numbers on is tested, not proven.
 - **[The escrow's checks](proofs/escrow/src/lib.rt)**: they pass only if the maker signed and both amounts are more than zero, if both accounts are the ones in the offer, and if it isn't too late and the taker pays no more and gets no less than they said.
 - **[Which Token-2022 coins are refused](proofs/extensions/src/lib.rt)**: `tokens` accepts a mint only if every extension in its list is metadata or a group. This assumes that Token-2022 lists them [as described here](proofs/extensions/specs/Lib.antt).
+- **[The piggy bank's rules](proofs/piggy/src/lib.rt)**: the owner gets SOL out only if they signed, a friend agreed if one is needed, the lock is over, there is enough, and it's within the day's limit. If all of that is true, it's never refused. The heir gets it only after the owner has been away long enough. [The page](https://ratsdk.fun/piggy/) that uses them is a game with play money. There is no Solana program for it yet.
 
-CI also breaks this code on purpose in thirty-four ways and checks that Rattle refuses each one.
+CI also breaks this code on purpose in thirty-eight ways and checks that Rattle refuses each one.
 
 ## What is trusted or only tested
 
@@ -223,6 +224,6 @@ python3 proofs/same.py  # The proven code is the code that ships.
 (cd proofs && bazel build //rules //walk //checks //curve //swap //staking //extensions //escrow)
 ```
 
-[The workflow](.github/workflows/check.yml) also has the thirty-four ways to break them.
+[The workflow](.github/workflows/check.yml) also has the thirty-eight ways to break them.
 
 To compare your compiler with the one in CI, run `sha256sum .rattle/rattle/rattle/build/rattle`. CI's is `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`. Several people have [built this commit from source](https://github.com/anthropics/rattle/issues/13) and got the same bytes, one of them on a free GitHub runner. So did we, [on a free GitHub runner too](https://github.com/fwmu/rat-sdk/actions/runs/52249365062), in about five hours. CI does check that the source in that download is the same as Anthropic's at that commit, and that only `BOOTSTRAPPED.txt` and `rattle/build` are added.

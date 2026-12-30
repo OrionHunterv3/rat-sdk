@@ -5,6 +5,22 @@ on:
 permissions:
   contents: read
 jobs:
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          rustup target add wasm32-unknown-unknown
+          rustc --edition 2021 -O --target wasm32-unknown-unknown --crate-type cdylib piggy/web.rs -o piggy.wasm
+          node -e 'WebAssembly.instantiate(require("fs").readFileSync("piggy.wasm")).then(({ instance: { exports: r } }) => {
+            const take = (owner, friend, now, amount) => r.may_take(owner, 1, friend, now, 100n, amount, 50n, 3n, 10n);
+            const got = [take(0, 1, 100n, 7n), take(1, 0, 100n, 7n), take(1, 1, 99n, 7n), take(1, 1, 100n, 51n), take(1, 1, 100n, 8n), take(1, 1, 100n, 7n), r.may_inherit(1, 9n, 0n, 10n), r.may_inherit(1, 10n, 0n, 10n)].join();
+            if (got !== "10,11,12,13,14,0,15,0") throw got;
+          })'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: piggy-wasm
+          path: piggy.wasm
   proofs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
