@@ -45,7 +45,7 @@ def world(shape, ro):
         assume += [ULE(end, at[i]), ULE(at[i], bv(1 << 40)), ULE(n, MAX)]
         end = at[i] + DATA + n
         blocks.append(Block(f"acc{i}", at[i], DATA + n, cells, True))
-    assume += [ULE(end, data - 8), ULE(data, bv(1 << 40)), data & 7 == 0, ULE(size, MAX)]
+    assume += [ULE(end + 8, data), ULE(data, bv(1 << 40)), data & 7 == 0, ULE(size, MAX)]
     # The data has its length before it. After it are the program's own address and, eight-aligned, the list.
     blocks += [Block("size", data - 8, bv(8), {i: Extract(8 * i + 7, 8 * i, size) for i in range(8)}),
                Block("data", data, size, fresh("data", 9)),

@@ -57,6 +57,12 @@ class Machine:
     def __init__(self, text, blocks, assume, syscalls):
         self.text, self.blocks, self.assume, self.syscalls = text, {b.name: b for b in blocks}, assume, syscalls
         self.accesses = 0
+        if not self.can([]):
+            raise Refused("no input at all fits the description")
+        for i, a in enumerate(blocks):
+            for b in blocks[:i]:
+                if self.can([Not(Or(ULE(a.at + a.size, b.at), ULE(b.at + b.size, a.at)))]):
+                    raise Refused(f"{a.name} and {b.name} could overlap")
 
     def solver(self, conds):
         s = Solver()

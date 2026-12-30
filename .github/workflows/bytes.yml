@@ -13,5 +13,7 @@ jobs:
       - run: |
           set +e; python3 -m venv /tmp/v; /tmp/v/bin/pip -q install z3-solver > /tmp/out 2>&1 && /tmp/v/bin/pip freeze >> /tmp/out
           s=$(date +%s); timeout 600 /tmp/v/bin/python proofs/bytes/vault.py >> /tmp/out 2>&1; c=$?
+          s2=$(date +%s); [ $c = 0 ] && { timeout 600 /tmp/v/bin/python proofs/bytes/broken.py >> /tmp/out 2>&1; c=$?; }
+          echo "broken took $(( $(date +%s) - s2 )) s" >> /tmp/out
           echo "exit $c, $(( $(date +%s) - s )) s" >> /tmp/out; cat /tmp/out
           echo "::notice::$(tail -c 3500 /tmp/out | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit $c
