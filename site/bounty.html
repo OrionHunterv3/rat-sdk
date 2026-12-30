@@ -29,6 +29,7 @@ dl div { padding: 14px 0; border-bottom: 1px solid var(--line) }
 dt { color: var(--soft); font-size: 15px }
 dd { margin: 2px 0 0; color: var(--strong); font-size: 27px; font-weight: 600; letter-spacing: -.025em; font-variant-numeric: tabular-nums }
 dd.lost { color: var(--red) }
+.steps { margin: 0 0 24px; padding-left: 22px } .steps li { margin: 0 0 12px; padding-left: 4px }
 .where td, .where th { padding: 11px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; white-space: normal } .where th { width: 130px; font-weight: 400; color: var(--soft) } .where { width: 100%; table-layout: fixed }
 @media (max-width: 860px) { .play { grid-template-columns: 1fr; gap: 0 } #stage { height: 290px } .where th { width: 92px } }
 </style>
@@ -43,14 +44,20 @@ dd.lost { color: var(--red) }
 </nav></header>
 <main>
 <h1>Break this Solana program. <em>Win $500.</em></h1>
-<p class="lead">It’s 1,872 bytes, and the code is public. It guards 1 SOL of play money. Get any of it out and we pay you $500 of the real kind.</p>
+<p class="lead">It’s 1,872 bytes, and the code is public. Take out whatever is in the vault, prove it, and you get $500 and your name on this page.</p>
 <div class="play">
 <div><canvas id="stage" role="img" aria-label="A locked piggy bank, and a rat trying to get in"></canvas></div>
+<div>
+<ol class="steps">
+<li><strong>Take SOL out of the vault.</strong> Any amount counts.</li>
+<li><strong>Prove it.</strong> <a href="https://github.com/fwmu/rat-sdk/issues/new?title=I%20broke%20the%20vault">Send us</a> the transaction and how you did it.</li>
+<li><strong>Get paid.</strong> $500, and your name goes up here.</li>
+</ol>
 <dl>
-<div><dt>In the vault right now</dt><dd id="left">1 test SOL</dd></div>
 <div><dt>Broken by</dt><dd id="by">Nobody yet</dd></div>
 <div><dt>Time left</dt><dd id="time">Until 28 February</dd></div>
 </dl>
+</div>
 </div>
 
 <h2>What you’re attacking</h2>
@@ -60,13 +67,13 @@ dd.lost { color: var(--red) }
 <tr><th scope="row">Its owner</th><td>BxJPzSPzezhGV1zZBA1Vzg1h3iHQP2BAzkewgQvRptig</td></tr>
 <tr><th scope="row">Code</th><td><a href="https://github.com/fwmu/rat-sdk/tree/main/vault-rat/src">vault-rat</a>, on <a href="https://github.com/fwmu/rat-sdk/tree/main/sdk/src">rat-sdk</a>. The <a href="../programs/">file</a> is the one that’s deployed.</td></tr>
 </table>
-<p>It’s on devnet, Solana’s test network, so trying costs nothing: <a href="https://faucet.solana.com">test SOL is free</a>. Nobody can change the program any more, and that includes us. The owner’s key was made in memory and never saved, so nobody can take the SOL out the normal way.</p>
+<p>The vault holds 1 test SOL on devnet, Solana’s test network, so trying costs nothing: <a href="https://faucet.solana.com">test SOL is free</a>. Nobody can change the program any more, and that includes us. The owner’s key was made in memory and never saved, so nobody can take the SOL out the normal way.</p>
 
 <h2>The rules</h2>
 <ul>
 <li><strong>You win</strong> if your transaction makes the vault hold less SOL than it did before, by 28 February 2027, 23:59 UTC.</li>
 <li><strong>Then tell us:</strong> <a href="https://github.com/fwmu/rat-sdk/issues/new?title=I%20broke%20the%20vault">open an issue</a> with the transaction and how you did it. Never send anyone a private key.</li>
-<li><strong>There’s one prize</strong>, for the first transaction that does it. <a href="https://x.com/r4hu1k">Rahul</a>, who makes rat-sdk, pays it personally: $500 in USDC or SOL, once we’ve checked that it works.</li>
+<li><strong>There’s one prize</strong>, for the first transaction that does it. <a href="https://x.com/r4hu1k">Rahul</a>, who makes rat-sdk, pays it personally: $500 in USDC or SOL, once we’ve checked that it works. The winner’s name goes on this page, or stays off it if they’d rather.</li>
 <li><strong>It has to be a bug in the program or in rat-sdk.</strong> Attacking devnet itself, tricking people or getting into anyone’s accounts doesn’t count. If you find a bug in Solana, <a href="https://github.com/anza-xyz/agave/security/policy">report it to them</a>.</li>
 <li>If devnet is ever reset, we’ll put the same program back and list its new address here.</li>
 </ul>

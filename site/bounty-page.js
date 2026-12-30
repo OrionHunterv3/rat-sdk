@@ -9,10 +9,9 @@ async function look() {
     const now = (await r.json()).result.value;
     if (typeof now !== "number") throw 0;
     const open = now < FULL;
-    $("left").textContent = (Math.max(0, now - 432_600) / 1e9).toLocaleString("en-US", { maximumFractionDigits: 4 }) + " test SOL";
-    $("left").classList.toggle("lost", open);
     $("by").textContent = open ? "Someone. We’re checking" : "Nobody yet";
-  } catch { $("left").textContent = "Can’t reach devnet"; $("by").textContent = "Check the vault below"; }
+    $("by").classList.toggle("lost", open);
+  } catch { $("by").textContent = "Can’t reach devnet"; }
 }
 function clock() {
   const s = Math.floor((END - Date.now()) / 1000), two = (n) => String(n).padStart(2, "0");
