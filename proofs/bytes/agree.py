@@ -1,6 +1,7 @@
 """Checks sbpf.py and the runtime's rules in vault.py against Solana's own virtual machine.
 
     python proofs/bytes/agree.py [vault_rat.so] < calls.json
+    python proofs/bytes/agree.py vault_close.so close < calls.json
 
 For each real call, exactly one path has to fit, with the same answer and the same bytes afterwards.
 """
@@ -13,6 +14,7 @@ from z3 import *
 from vault import DATA, NAMED, explore
 
 so = File(sys.argv[1] if len(sys.argv) > 1 else File(__file__).with_name("bounty.so")).read_bytes()
+close = sys.argv[2:] == ["close"]
 known, needs = {}, {}
 
 
@@ -43,7 +45,7 @@ def compare(c):
     keys = [a["key"] for a in before]
     shape = tuple(keys.index(k) for k in keys) if len(keys) == 3 else None
     if shape not in known:
-        known[shape] = explore(so, shape)
+        known[shape] = explore(so, shape, close)
     vm, done = known[shape]
     put = {"count": len(keys), "size": len(data)}
     at, room = 0x400000008, {}
@@ -93,7 +95,7 @@ def compare(c):
         assert not stop, (stop, c)
         for i in room:
             x, got = c["after"][i], after[i]
-            assert got[8:40].hex() + got[40:72].hex() == x["key"] + x["by"] and got[DATA:].hex() == x["data"], c
+            assert got[8:40].hex() + got[40:72].hex() == x["key"] + x["by"] and got[DATA:DATA + int.from_bytes(got[80:88], "little")].hex() == x["data"], c
             assert int.from_bytes(got[72:80], "little") == int(x["lamports"]), c
         return "both do it, and every byte is the same", path
     elif not stop:

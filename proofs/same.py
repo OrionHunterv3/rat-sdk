@@ -161,9 +161,9 @@ def same(proof, code, reads, also=(), built=()):
 
 
 if __name__ == "__main__":
-    same("proofs/rules/src/lib.rt", "rules.rt", [], built=["vault-rat/src/rules.rt", "vault-token/src/rules.rt"])
+    same("proofs/rules/src/lib.rt", "rules.rt", [], built=["vault-rat/src/rules.rt", "vault-token/src/rules.rt", "vault-close/src/rules.rt"])
     same("proofs/walk/src/lib.rt", "sdk/src/walk.rt", ["byte", "word"])
-    same("proofs/checks/src/lib.rt", "vault-rat/src/checks.rt", ["refuse", "equal", "zero"], ["rules.rt", "sdk/src/lib.rt"])
+    same("proofs/checks/src/lib.rt", "vault-rat/src/checks.rt", ["refuse", "equal", "zero"], ["rules.rt", "sdk/src/lib.rt"], built=["vault-rat/src/checks.rt", "vault-close/src/checks.rt"])
     same("proofs/curve/src/lib.rt", "launchpad/curve.rt", [], built=["launchpad/rat/src/curve.rt"])
     same("proofs/extensions/src/lib.rt", "sdk/src/extensions.rt", [])
     same("proofs/escrow/src/lib.rt", "escrow/src/checks.rt", ["refuse", "same"], ["sdk/src/lib.rt"])

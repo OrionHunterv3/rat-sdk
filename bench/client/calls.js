@@ -1,9 +1,9 @@
 // Random calls at a vault in LiteSVM, with everything before and after each, for proofs/bytes/agree.py:
-// node calls.js <vault_rat.so> <seed> <how many> > calls.json
+// node calls.js <vault_rat.so> <seed> <how many> [4 for the vault that can close] > calls.json
 import { readFileSync } from "node:fs"
 import * as k from "@solana/kit"
 import { FailedTransactionMetadata, LiteSVM } from "litesvm"
-const [file, seed, many] = process.argv.slice(2); let s = +seed >>> 0 || 1
+const [file, seed, many, kinds = 3] = process.argv.slice(2); let s = +seed >>> 0 || 1
 const r = n => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) % n }, pick = a => a[r(a.length)]
 const gen = () => k.generateKeyPairSigner(), L = 1_000_000_000n, enc = a => Buffer.from(k.getAddressEncoder().encode(a)), hex = b => Buffer.from(b).toString("hex")
 const [payer, program, stranger, ...who] = await Promise.all(Array.from({ length: 9 }, gen)), sys = k.address("11111111111111111111111111111111")
@@ -22,7 +22,7 @@ while (out.length < +many) {
   }
   const places = [a.address, b.address, c.address, d.address, e.address, f.address, sys], good = r(5)
   let list = [good ? a.address : pick(places), good ? pick(places.slice(2, 6)) : pick(places), r(10) ? sys : pick(places)]; if (!r(16)) list = Array.from({ length: r(6) }, () => pick(places))
-  const t = r(9) ? r(3) : r(256); let data = Buffer.concat([Buffer.from([t]), t === 0 && r(5) ? Buffer.alloc(0) : u64(r(2) ? pick(amounts) : BigInt(r(2 ** 31)))]); if (!r(10)) data = data.subarray(0, r(data.length + 1)); if (!r(12)) data = Buffer.concat([data, Buffer.from([r(256)])])
+  const t = r(9) ? r(+kinds) : r(256); let data = Buffer.concat([Buffer.from([t]), (t === 0 || t === 3) && r(5) ? Buffer.alloc(0) : u64(r(2) ? pick(amounts) : BigInt(r(2 ** 31)))]); if (!r(10)) data = data.subarray(0, r(data.length + 1)); if (!r(12)) data = Buffer.concat([data, Buffer.from([r(256)])])
   const signs = list.map(x => x !== sys && r(14) > 0), writes = list.map(x => x !== sys && r(20) > 0)
   const accounts = list.map((x, i) => { const w = who.find(w => w.address === x); return signs[i] ? { address: x, role: writes[i] ? k.AccountRole.WRITABLE_SIGNER : k.AccountRole.READONLY_SIGNER, signer: w } : { address: x, role: writes[i] ? k.AccountRole.WRITABLE : k.AccountRole.READONLY } })
   // A flag counts for an account wherever it's listed in the transaction.

@@ -1,6 +1,7 @@
 """What the deployed vault can and can't do, proven on its bytes, for every input.
 
     python proofs/bytes/vault.py [vault_rat.so]
+    python proofs/bytes/vault.py vault_close.so close
 
 What this trusts: Z3, the meaning of each instruction in sbpf.py, and how Solana lays out
 the input and carries out a call to the System program, which are both written down here.
@@ -99,20 +100,24 @@ class Regs(dict):
     __missing__ = lambda self, k: None
 
 
-def explore(so, shape):
+def explore(so, shape, close=False):
     text, ro = load_elf(so)
     blocks, assume, regs = world(shape, ro)
+    if close and shape and shape[0] != shape[1]:
+        # Closing adds up all the lamports of two accounts. All the SOL there is fits in 64 bits.
+        U, V = (word(b.cells, LAMPORTS) for b in blocks if b.name in ("acc0", "acc1"))
+        assume.append(ULE(U, bv(-1) - V))
     vm = Machine(text, blocks, assume, SYSCALLS)
     return vm, vm.run(Regs(regs))
 
 
-def prove(so, say=print):
-    """Raises `Refused` unless every statement below holds on every path."""
+def prove(so, say=print, close=False):
+    """Raises `Refused` unless every statement below holds on every path. `close` is for the vault that has it."""
     paths = accesses = 0
-    opened = deposited = withdrew = False
+    opened = deposited = withdrew = closed = False
     covered = set()
     for name, shape in [("not three accounts", None), *SHAPES.items()]:
-        vm, done = explore(so, shape)
+        vm, done = explore(so, shape, close)
         paths, accesses = paths + len(done), accesses + vm.accesses
 
         def always(p, fact, why):
@@ -146,6 +151,17 @@ def prove(so, say=print):
             always(p, same(V, HELD_BY, p.mem["program"], 0, 32), "it works on a vault that isn't the program's")
             always(p, word(V, LEN) == 40, "it works on data that isn't a vault")
 
+            if close and not v[LEN].eq(V[LEN]):
+                # Closed: by its owner, who signed and asked for exactly that. All of it goes to them, and nothing is left.
+                always(p, And(owns, size == 1, d[0] == 3, lam(u) == lam(U) + lam(V), ULE(lam(U), lam(u)), lam(v) == 0,
+                              word(v, LEN) == 0, *[v[HELD_BY + i] == 0 for i in range(32)]), "a wrong close")
+                for i in set(shape):
+                    may = {vault: range(HELD_BY, DATA), user: range(LAMPORTS, LAMPORTS + 8)}.get(i, ())
+                    for k in range(NAMED):
+                        if k not in may and not now[i][k].eq(was[i][k]):
+                            always(p, now[i][k] == was[i][k], f"byte {k} of account {i} can change")
+                closed = True
+                continue
             took, gave = ULT(lam(v), lam(V)), len(p.calls) == 1
             # 1. Less in the vault: only a withdrawal, by its owner, who signed, of what they asked for, to them.
             always(p, Implies(took, And(signed, owns, size == 9, d[0] == 2, lam(v) == lam(V) - amount, ULE(amount, lam(V)),
@@ -185,6 +201,8 @@ def prove(so, say=print):
                     raise Refused("the owner's withdrawal can fail")
                 if vm.can(p.conds + into + [r0 != 0]):
                     raise Refused("the owner's deposit can fail")
+                if close and vm.can(p.conds + asks[:-1] + [size == 1, d[0] == 3, r0 != 0]):
+                    raise Refused("the owner can't always close it")
             # 7. The vault with the prize: its owner's key is known, so whoever takes from it signed with that key.
             key = [V[DATA + i] == b for i, b in enumerate(b58(OWNER))]
             for p, r0 in done:
@@ -196,8 +214,8 @@ def prove(so, say=print):
             # The paths cover every input: no input is left without one.
             if vm.can([Not(Or(*[And(*p.conds) for p, _ in done]))]):
                 raise Refused("an input that no path covers")
-    if not (opened and deposited and withdrew):
-        raise Refused("it can't open, deposit or withdraw at all")
+    if not (opened and deposited and withdrew and closed == close):
+        raise Refused("it can't open, deposit, withdraw or close at all")
     n = len(so and load_elf(so)[0]) // 8
     return dict(paths=paths, accesses=accesses, covered=covered, slots=n)
 
@@ -205,7 +223,7 @@ def prove(so, say=print):
 if __name__ == "__main__":
     so = File(sys.argv[1] if len(sys.argv) > 1 else File(__file__).with_name("bounty.so")).read_bytes()
     print("sha256", hashlib.sha256(so).hexdigest(), "= the bounty's vault" if hashlib.sha256(so).hexdigest() == SHA else "= NOT the bounty's vault")
-    r = prove(so)
+    r = prove(so, close=sys.argv[2:] == ["close"])
     text = load_elf(so)[0]
     real = [k for k in range(r["slots"]) if not (k and text[8 * k - 8] == 0x18)]
     print(f"proven: {len(real)} instructions, {len(r['covered'])} of them reached, {r['paths']} paths, {r['accesses']} memory accesses")
