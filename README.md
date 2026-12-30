@@ -158,7 +158,16 @@ Against Pinocchio's r2 entrypoint this is a tie. Anchor's version finds the addr
 
 ## What is proven
 
-Rattle checks these on each push.
+The first of these is about the program that's deployed. Rattle checks the rest, in the source. Both run on each push.
+
+- **[The SOL vault's compiled bytes](proofs/bytes/vault.py)**: all 163 instructions, on every path and for every input. It's the file behind [the bounty](https://ratsdk.fun/bounty/).
+  - A vault holds less only after a withdrawal that its owner signed, by exactly what they asked for, and all of it goes to them.
+  - Only a vault that is empty and has signed can get an owner. After that, the owner never changes.
+  - The recorded balance matches what moved. No other byte of any account changes, and nothing overflows.
+  - It never reads or writes outside the accounts, the data and its own stack, and it always ends.
+  - It never refuses its owner a deposit that fits in 64 bits, or a withdrawal of what the vault has recorded and holds.
+
+  This doesn't rely on Rattle, Rust's compiler, `rat-build` or rat-sdk. It relies on [Z3](https://github.com/Z3Prover/z3), and on [our description](proofs/bytes/sbpf.py) of Solana's instructions, input and System program. CI compares that description with Solana's own virtual machine on 4,000 random calls, and [breaks the vault](proofs/bytes/broken.py) in 284 ways. The proof refuses 267 of them, and the other 17 can't lose SOL.
 
 - **[Finding the accounts](proofs/walk/src/lib.rt)**, for any number of them:
   - `parse_listed` reads the runtime's list of account addresses without going past its end, returns exactly what is listed, and refuses the list if any two addresses are the same.
@@ -180,15 +189,15 @@ Rattle checks these on each push.
 - **[Which Token-2022 coins are refused](proofs/extensions/src/lib.rt)**: `tokens` accepts a mint only if every extension in its list is metadata or a group. This assumes that Token-2022 lists them [as described here](proofs/extensions/specs/Lib.antt).
 - **[The piggy bank's rules](proofs/piggy/src/lib.rt)**: the owner gets SOL out only if they signed, a friend agreed if one is needed, the lock is over, there is enough, and it's within the day's limit. If all of that is true, it's never refused. The heir gets it only after the owner has been away long enough. [The page](https://ratsdk.fun/piggy/) that uses them is a game with play money. There is no Solana program for it yet.
 
-CI also breaks this code on purpose in thirty-eight ways and checks that Rattle refuses each one.
+CI also breaks the source on purpose in thirty-eight ways and checks that Rattle refuses each one.
 
 ## What is trusted or only tested
 
 - **A few tiny functions**: `byte` and `word` in [`walk.rt`](sdk/src/walk.rt), `equal` and `zero` in [`checks.rt`](vault-rat/src/checks.rt), and `refuse` and `same` in [`lib.rt`](sdk/src/lib.rt). The proofs use simple versions of them. [`same.py`](proofs/same.py) checks that everything else in the proven functions is the same code that ships.
 - **The rest of the unsafe code**: turning those places into accounts, reading the instruction data and program ID after them, account fields, and calls into other programs. The reader is tested with random inputs and under Miri. The calls are tested in LiteSVM.
 - **`instructions!`, `state!`, `Args` and `close`.** They are tested, also under Miri. The clock, rent, logs, addresses and token functions are checked against LiteSVM's own answers.
-- **How the vaults, the escrow and the staking program use their checks**, such as running them in the right order, and all of the token vault's own checks. For the launchpad, everything but its price rules: who may trade, and moving the SOL and tokens. These are tested against attacks in [`bench`](bench/src).
-- **The Solana bytecode.** `rat-build` and Solana's Rust compiler make the programs, and no proof here covers them.
+- **How the token vault, the escrow and the staking program use their checks**, such as running them in the right order, and all of the token vault's own checks. For the launchpad, everything but its price rules: who may trade, and moving the SOL and tokens. These are tested against attacks in [`bench`](bench/src).
+- **The Solana bytecode**, except the SOL vault's. `rat-build` and Solana's Rust compiler make the programs, and no proof here covers the others.
 - **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash. We built the same bytes from Anthropic's source. [You can use your own](#check-the-proofs-with-your-own-compiler).
 
 ## Run it

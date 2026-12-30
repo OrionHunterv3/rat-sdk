@@ -69,6 +69,10 @@ dd.lost { color: var(--red) }
 </table>
 <p>The vault holds 1 test SOL on devnet, Solana’s test network, so trying costs nothing: <a href="https://faucet.solana.com">test SOL is free</a>. Nobody can change the program any more, and that includes us. The owner’s key was made in memory and never saved, so nobody can take the SOL out the normal way.</p>
 
+<h2>Why we think you can’t</h2>
+<p>We checked all 163 instructions of the deployed program, on every path and for every input. Only the owner can take SOL out, and nobody can change who that is. <a href="https://github.com/fwmu/rat-sdk/blob/main/proofs/bytes/vault.py">The proof</a> reads the same bytes that Solana runs, so it doesn’t have to trust our code or any compiler.</p>
+<p>It does trust a solver called Z3, and <a href="https://github.com/fwmu/rat-sdk/blob/main/proofs/bytes/sbpf.py">our description of how Solana works</a>. If we got something wrong, that’s where to look.</p>
+
 <h2>The rules</h2>
 <ul>
 <li><strong>You win</strong> if your transaction makes the vault hold less SOL than it did before, by 28 February 2027, 23:59 UTC.</li>
@@ -78,7 +82,7 @@ dd.lost { color: var(--red) }
 <li>If devnet is ever reset, we’ll put the same program back and list its new address here.</li>
 </ul>
 <h2>Where to start</h2>
-<p>Read <a href="https://github.com/fwmu/rat-sdk#what-is-proven">what is proven</a>, and then <a href="https://github.com/fwmu/rat-sdk#what-is-trusted-or-only-tested">what is only tested</a>. The second list is the interesting one. <a href="https://github.com/fwmu/rat-sdk/blob/main/bench/client/bounty.js">This script</a> throws random calls at a copy of the vault on your own computer. It hasn’t got in yet, and yours could be smarter.</p>
+<p>Read <a href="https://github.com/fwmu/rat-sdk#what-is-proven">what is proven</a>, and then <a href="https://github.com/fwmu/rat-sdk#what-is-trusted-or-only-tested">what is only tested</a>. The vault’s own bytes are in the first list. <a href="https://github.com/fwmu/rat-sdk/blob/main/bench/client/bounty.js">This script</a> throws random calls at a copy of the vault on your own computer. It hasn’t got in yet, and yours could be smarter.</p>
 </main>
 <script>const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;</script>
 <script src="../theme.js"></script>
