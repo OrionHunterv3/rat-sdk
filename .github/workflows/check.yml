@@ -365,5 +365,10 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/out
+      # Two pushes run side by side. The older one may be done later, and must not put its site over the newer one.
+      - id: newest
+        run: |
+          git ls-remote origin refs/heads/main | cut -f1 | grep -qx "$GITHUB_SHA" && echo yes=1 >> "$GITHUB_OUTPUT" || echo "::notice::main is further on, so its own run deploys"
       - id: deploy
+        if: steps.newest.outputs.yes
         uses: actions/deploy-pages@v4
