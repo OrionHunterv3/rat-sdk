@@ -6,15 +6,19 @@ For each real call, exactly one path has to fit, with the same answer and the sa
 """
 import collections
 import json
+import multiprocessing
 import sys
 from pathlib import Path as File
 from z3 import *
 from vault import DATA, NAMED, explore, word
 
 so = File(sys.argv[1] if len(sys.argv) > 1 else File(__file__).with_name("bounty.so")).read_bytes()
-known, tally, used = {}, collections.Counter(), set()
+known = {}
 number = lambda t: simplify(t).as_long()
-for c in json.load(sys.stdin):
+
+
+def compare(c):
+    """What happened, and which path it took. Fails if the model and Solana differ."""
     before, data = c["before"], bytes.fromhex(c["data"])
     keys = [a["key"] for a in before]
     shape = tuple(keys.index(k) for k in keys) if len(keys) == 3 else None
@@ -35,20 +39,19 @@ for c in json.load(sys.stdin):
     put += [(BitVec("data", 64), BitVecVal(at + 8, 64))]
     put += [(BitVec(f"data.{n}", 8), BitVecVal(data[n] if n < len(data) else 0, 8)) for n in range(9)]
     put += [(BitVec(f"program.{n}", 8), BitVecVal(b, 8)) for n, b in enumerate(bytes.fromhex(c["program"]))]
-    fits = [(n, p, r0) for n, (p, r0) in enumerate(done) if is_true(simplify(substitute(And(*p.conds, True), *put)))]
+    fits = [(n, p, r0) for n, (p, r0) in enumerate(done) if all(is_true(simplify(substitute(q, *put))) for q in p.conds)]
     assert len(fits) == 1, (len(fits), c)
     n, p, r0 = fits[0]
-    used.add((shape, n))
+    path = shape, n
     r0 = number(substitute(r0, *put))
     if r0:
         if c["code"] == r0:
-            tally["both refuse, with the same error"] += 1
+            return "both refuse, with the same error", path
         else:
             # The program had already written to the vault when it refused, and Solana stops it at that write.
             wrote = any(not p.mem["acc1"][n].eq(vm.blocks["acc1"].cells[n]) for n in range(NAMED))
             assert c["code"] is None and "read-only account" in c["other"] and wrote and not before[1]["writable"], (r0, c)
-            tally["both refuse: Solana at the first write to a read-only vault, the program a little later"] += 1
-        continue
+            return "both refuse: Solana at the first write to a read-only vault, the program a little later", path
     after, asked = {}, None
     for i, raw in room.items():
         after[i] = bytearray(number(substitute(p.mem[f"acc{i}"][n], *put)) if n < NAMED else raw[n] for n in range(len(raw)))
@@ -72,15 +75,20 @@ for c in json.load(sys.stdin):
             x, got = c["after"][i], after[i]
             assert got[8:40].hex() + got[40:72].hex() == x["key"] + x["by"] and got[DATA:].hex() == x["data"], c
             assert int.from_bytes(got[72:80], "little") == int(x["lamports"]), c
-        tally["both do it, and every byte is the same"] += 1
+        return "both do it, and every byte is the same", path
     elif not stop:
         # Writing the same bytes to a read-only account is refused too, and that leaves no difference to see.
         assert not (before[0]["writable"] and before[1]["writable"]), c
-        tally["Solana stops it, as expected: a write that changes nothing, to a read-only account"] += 1
+        return "Solana stops it, as expected: a write that changes nothing, to a read-only account", path
     else:
         # Only a transfer of more than there is has a number of its own, the System program's 1.
         assert c["code"] is None or c["code"] == 1 and "the user hasn't got that much" in stop, (stop, c)
-        tally["Solana stops it, as expected: " + stop[0]] += 1
-for k, n in tally.most_common():
-    print(f"{n:6} {k}")
-print(f"{sum(tally.values())} calls, no difference. They took {len(used)} of the paths")
+        return "Solana stops it, as expected: " + stop[0], path
+
+
+if __name__ == "__main__":
+    with multiprocessing.Pool() as pool:
+        got = pool.map(compare, json.load(sys.stdin), chunksize=50)
+    for what, n in collections.Counter(what for what, _ in got).most_common():
+        print(f"{n:6} {what}")
+    print(f"{len(got)} calls, no difference. They took {len({path for _, path in got})} of the paths")

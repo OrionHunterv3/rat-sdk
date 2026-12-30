@@ -167,7 +167,7 @@ The first of these is about the program that's deployed. Rattle checks the rest,
   - It never reads or writes outside the accounts, the data and its own stack, and it always ends.
   - It never refuses its owner a deposit that fits in 64 bits, or a withdrawal of what the vault has recorded and holds.
 
-  This doesn't rely on Rattle, Rust's compiler, `rat-build` or rat-sdk. It relies on [Z3](https://github.com/Z3Prover/z3), and on [our description](proofs/bytes/sbpf.py) of Solana's instructions, input and System program. CI compares that description with Solana's own virtual machine on 4,000 random calls, and [breaks the vault](proofs/bytes/broken.py) one instruction at a time to see that the proof notices.
+  This doesn't rely on Rattle, Rust's compiler, `rat-build` or rat-sdk. It relies on [Z3](https://github.com/Z3Prover/z3), and on [our description](proofs/bytes/sbpf.py) of Solana's instructions, input and System program. CI compares that description with Solana's own virtual machine on 4,000 random calls, and [breaks the vault](proofs/bytes/broken.py) in 284 ways. The proof refuses 267 of them, and the other 17 can't lose SOL.
 
 - **[Finding the accounts](proofs/walk/src/lib.rt)**, for any number of them:
   - `parse_listed` reads the runtime's list of account addresses without going past its end, returns exactly what is listed, and refuses the list if any two addresses are the same.

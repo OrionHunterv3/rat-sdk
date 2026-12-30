@@ -2,8 +2,8 @@
 
     python proofs/bytes/broken.py [vault_rat.so [part parts]]
 
-A change can also make no difference to what's proven, such as another error number. Those are
-listed, so that a person can look at each: none of them may be a way to lose SOL.
+A change can also make no difference to what's proven. A person has looked at each of those in the
+bounty's vault, and `HARMLESS` says why it can't lose SOL. Any other one fails the check.
 """
 import multiprocessing
 import struct
@@ -12,6 +12,12 @@ from pathlib import Path as File
 from sbpf import Refused, load_elf
 from vault import prove
 
+HARMLESS = {
+    **dict.fromkeys((45, 47, 49, 51, 53, 88, 90, 107), "only which error a refusal gives"),
+    **dict.fromkeys((141, 143), "a field that Solana ignores in a call"),
+    160: "where the seeds are, when there are none",
+    12: "whether the third account can be one of the others. It's never read",
+}
 NOP = struct.pack("<BBhi", 0x05, 0, 0, 0)
 
 
@@ -68,4 +74,7 @@ if __name__ == "__main__":
     print(f"{len(got)} broken vaults, {sum(why.values())} refused")
     for e, n in sorted(why.items(), key=lambda x: -x[1]):
         print(f"  {n:3} {e}")
-    print("no difference to what's proven:", "; ".join(f"{k} {what}" for k, what, e in got if not e))
+    left = [(k, what) for k, what, e in got if not e]
+    for k, what in left:
+        print(f"  harmless: {k} {what}: {HARMLESS.get(k, 'NOBODY HAS LOOKED AT THIS ONE')}")
+    sys.exit(any(k not in HARMLESS for k, _ in left))
