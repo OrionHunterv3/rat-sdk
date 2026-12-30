@@ -272,6 +272,7 @@ jobs:
           copy() { cp -rL $2 proofs/programs/$1/src; }
           copy rat_sdk sdk/src
           copy vault_rat vault-rat/src
+          copy vault_close vault-close/src
           copy vault_token vault-token/src
           copy launchpad launchpad/rat/src
           copy escrow escrow/src
