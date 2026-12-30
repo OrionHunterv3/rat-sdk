@@ -16,5 +16,5 @@ jobs:
           path: .rattle/cache
           key: rattle-3237c1496-${{ hashFiles('src/rules.rt', 'proofs.antt') }}
           restore-keys: rattle-3237c1496-
-      - run: ./prove.sh | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: bash prove.sh | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash

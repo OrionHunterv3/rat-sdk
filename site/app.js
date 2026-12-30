@@ -299,6 +299,11 @@ $("ca").onclick = async () => {
     chip.classList.remove("done");
   }, 1500);
 };
+$("start").onclick = async () => {
+  try { await navigator.clipboard.writeText("npx rat-sdk new"); $("start").textContent = "Copied"; }
+  catch { $("start").textContent = "Couldn’t copy"; }
+  setTimeout(() => { $("start").textContent = "Copy"; }, 1500);
+};
 $("copy").onclick = async () => {
   try { await navigator.clipboard.writeText($("sample").textContent); $("copy").textContent = "Copied"; }
   catch { $("copy").textContent = "Couldn’t copy"; }
