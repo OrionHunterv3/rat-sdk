@@ -1,16 +1,19 @@
 # rat-sdk
 
-Starts a Solana program written in Rattle with [rat-sdk](https://github.com/fwmu/rat-sdk), and makes a TypeScript client for it.
+Starts a Solana program written in Rattle with [rat-sdk](https://github.com/fwmu/rat-sdk), with its tests and a first proof.
 
 ```sh
-npx rat-sdk my-program
+npx rat-sdk new my-program
 cd my-program
 npm install
-npm run build
 npm test
 ```
 
-This package makes the starting files and the TypeScript client. The library itself is `rat-sdk` on crates.io. You need Rust and the Solana CLI to build.
+You get a vault for SOL that works, to try out and change. For your own idea, add `--blank` and start from one small instruction.
+
+The rules are in `src/rules.rt`, with what must always be true written next to them. Push to GitHub, and Rattle's compiler proves them there, for every possible input. Break a rule, and the check turns red.
+
+This package makes the starting files and the TypeScript client. The library itself is `rat-sdk` on crates.io. You need Node 20.18 or newer, Rust and the Solana CLI to build.
 
 Experimental and unaudited. Don't use it with real funds.
 

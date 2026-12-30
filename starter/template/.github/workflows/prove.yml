@@ -1,0 +1,20 @@
+# On every push, Rattle's compiler has to prove the rules in src/rules.rt. If one breaks, this turns red.
+name: Prove
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  prove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v4
+        with:
+          path: .rattle/cache
+          key: rattle-3237c1496-${{ hashFiles('src/rules.rt', 'proofs.antt') }}
+          restore-keys: rattle-3237c1496-
+      - run: ./prove.sh | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

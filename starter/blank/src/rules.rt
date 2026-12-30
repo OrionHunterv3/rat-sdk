@@ -1,0 +1,17 @@
+//! Your rules. Rattle proves each `ensures` below, for every possible input.
+//! The lines with `#[total]` and `ensures` are for Rattle. The rest is what runs on Solana.
+
+pub const NOT_SIGNED: u64 = 10;
+pub const NOTHING_TO_SEND: u64 = 11;
+
+/// Whether this may be sent. 0 is yes, and anything else is the error.
+#[inline(always)]
+#[total]
+pub fn may_send(signed: bool, lamports: u64) -> u64
+    ensures signed { result ≡ 0 → signed ≡ true }
+    ensures something { result ≡ 0 → 0 < lamports }
+{
+    if !signed { return NOT_SIGNED; }
+    if lamports == 0 { return NOTHING_TO_SEND; }
+    0
+}

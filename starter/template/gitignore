@@ -1,2 +1,3 @@
-target/
+.rattle
 node_modules/
+target/

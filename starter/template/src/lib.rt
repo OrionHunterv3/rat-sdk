@@ -1,24 +1,62 @@
-//! Sends lamports from one account to another.
+//! A vault for SOL. Anyone can put some in, and only its owner can take it out.
 #![dialect(Rust)]
 #![targets("x86_64-linux")]
-use rat_sdk::{instructions, refuse, system, Args, Input};
+mod rules;
 
-const NOT_SIGNED: u64 = 10;
+use rat_sdk::{instructions, refuse, same, state, state::State, system, Address, Args, Input, U64};
+use rules::{after_withdraw, TOO_MUCH};
+
+state! {
+    pub struct Vault = 1 {
+        owner: Address,
+        balance: U64,
+    }
+}
 
 // The first byte of the data picks the instruction.
 instructions! {
-    0 => send,
+    0 => open,
+    1 => deposit,
+    2 => withdraw,
 }
 
-/// Sends lamports.
-/// accounts: [from: signer mut, to: mut, system]
+/// Opens an empty vault in a new account, which signs too.
+/// accounts: [owner: signer mut, vault: signer mut, system]
+/// data: []
+fn open(input: Input<3>) -> Result<(), u64> {
+    let [mut owner, mut vault, _system] = input.accounts;
+    Args::new(input.data).end()?;
+    system::create(&mut owner, &mut vault, Vault::SPACE, input.program, &[])?;
+    vault.store(input.program, Vault { owner: *owner.key(), balance: U64::new(0) })
+}
+
+/// Puts lamports into the vault.
+/// accounts: [from: signer mut, vault: mut, system]
 /// data: [lamports: u64]
-fn send(input: Input<3>) -> Result<(), u64> {
-    // Exactly three accounts, none of them repeated.
-    let [mut from, mut to, _system] = input.accounts;
+fn deposit(input: Input<3>) -> Result<(), u64> {
+    let [mut from, mut vault, _system] = input.accounts;
     let mut args = Args::new(input.data);
     let lamports = args.u64()?;
     args.end()?;
-    if !from.is_signer() { return Err(refuse(NOT_SIGNED)); }
-    system::transfer(&mut from, &mut to, lamports)
+    let v = vault.load_mut::<Vault>(input.program)?;
+    let balance = v.balance.get().checked_add(lamports).ok_or_else(|| refuse(TOO_MUCH))?;
+    v.balance.set(balance);
+    system::transfer(&mut from, &mut vault, lamports)
+}
+
+/// Takes lamports out. `after_withdraw` decides, and it is proven.
+/// accounts: [owner: signer mut, vault: mut]
+/// data: [lamports: u64]
+fn withdraw(input: Input<2>) -> Result<(), u64> {
+    let [mut owner, mut vault] = input.accounts;
+    let mut args = Args::new(input.data);
+    let lamports = args.u64()?;
+    args.end()?;
+    let v = vault.load_mut::<Vault>(input.program)?;
+    let left = after_withdraw(owner.is_signer(), same(owner.key(), &v.owner), lamports, v.balance.get())?;
+    v.balance.set(left);
+    let (from, to) = (vault.lamports().checked_sub(lamports), owner.lamports().checked_add(lamports));
+    vault.set_lamports(from.ok_or_else(|| refuse(TOO_MUCH))?);
+    owner.set_lamports(to.ok_or_else(|| refuse(TOO_MUCH))?);
+    Ok(())
 }

@@ -70,17 +70,18 @@ For a program that does real work, read [`escrow`](escrow/src/lib.rt). Two peopl
 To start a program:
 
 ```sh
-npx rat-sdk my-program
+npx rat-sdk new my-program
 cd my-program
 npm install
-npm run build
 npm test
 npm run deploy
 ```
 
+You get a vault for SOL to try out and change, with its tests and a first proof. When you push it to GitHub, Rattle's compiler proves its rules, in the same file that ships. With `--blank` you start from one small instruction instead.
+
 The last one puts it on devnet for about a week, with no SOL and no wallet. [Draft](https://0tx.io/draft) lends the SOL, when it has room.
 
-The library is [`rat-sdk` on crates.io](https://crates.io/crates/rat-sdk). The [npm package](https://www.npmjs.com/package/rat-sdk) only makes the starting files, which are in [`starter/template`](starter/template).
+The library is [`rat-sdk` on crates.io](https://crates.io/crates/rat-sdk). The [npm package](https://www.npmjs.com/package/rat-sdk) only makes the starting files, which are in [`starter`](starter).
 
 ## How it's built
 

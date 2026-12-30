@@ -1,5 +1,6 @@
 #!/bin/sh
-# Copies the template into the npm package. Run it before you publish that.
+# Copies the templates into the npm package. Run it before you publish that.
 cd "$(dirname "$0")"
-rm -rf npm/template
+rm -rf npm/template npm/blank
 cp -R template npm/template
+cp -R blank npm/blank

@@ -10,3 +10,4 @@ frameworks/lean/*.so
 bench/launchpad.json
 starter/npm/template/
 __pycache__/
+starter/npm/blank/

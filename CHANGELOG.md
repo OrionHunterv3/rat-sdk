@@ -1,5 +1,10 @@
 # What changed
 
+## The npm package 0.4.0
+
+- `npx rat-sdk new` makes a vault for SOL, with its tests and a first proof that runs on GitHub. `--blank` starts smaller.
+- `npm test` builds the program first.
+
 ## rat-sdk 0.3.0 and rat-build 0.1.2, 31 December 2026
 
 Most of the fixes come from people who tried to break [the vault](https://ratsdk.fun/bounty/). Nobody got its SOL, but they found real mistakes around it. Thank you.

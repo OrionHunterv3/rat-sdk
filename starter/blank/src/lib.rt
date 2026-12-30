@@ -1,0 +1,26 @@
+//! Sends lamports from one account to another. Change it into your own program.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod rules;
+
+use rat_sdk::{instructions, refuse, system, Args, Input};
+use rules::may_send;
+
+// The first byte of the data picks the instruction. Add yours here.
+instructions! {
+    0 => send,
+}
+
+/// Sends lamports.
+/// accounts: [from: signer mut, to: mut, system]
+/// data: [lamports: u64]
+fn send(input: Input<3>) -> Result<(), u64> {
+    // Exactly three accounts, none of them repeated.
+    let [mut from, mut to, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let lamports = args.u64()?;
+    args.end()?;
+    let answer = may_send(from.is_signer(), lamports);
+    if answer != 0 { return Err(refuse(answer)); }
+    system::transfer(&mut from, &mut to, lamports)
+}

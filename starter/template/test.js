@@ -7,19 +7,21 @@ import {
 } from "@solana/kit";
 import { FailedTransactionMetadata, LiteSVM } from "litesvm";
 
-const SYSTEM = "11111111111111111111111111111111";
+const SYSTEM = { address: "11111111111111111111111111111111", role: AccountRole.READONLY };
+const [NOT_SIGNED, NOT_OWNER, TOO_MUCH] = [10, 11, 12];
 const svm = new LiteSVM();
-const [program, payer, from, to] = await Promise.all([1, 2, 3, 4].map(() => generateKeyPairSigner()));
+const [program, payer, owner, thief, vault] = await Promise.all([1, 2, 3, 4, 5].map(() => generateKeyPairSigner()));
 svm.addProgramFromFile(program.address, "target/deploy/my_program.so");
-for (const who of [payer, from]) svm.airdrop(who.address, lamports(1_000_000_000n));
+for (const who of [payer, owner, thief]) svm.airdrop(who.address, lamports(10_000_000_000n));
 
-/** Calls `send`, and returns the error code, or 0. */
-async function send(data, { signed = true, target = to.address } = {}) {
-  const accounts = [
-    signed ? { address: from.address, role: AccountRole.WRITABLE_SIGNER, signer: from } : { address: from.address, role: AccountRole.WRITABLE },
-    { address: target, role: AccountRole.WRITABLE },
-    { address: SYSTEM, role: AccountRole.READONLY },
-  ];
+const signs = (who) => ({ address: who.address, role: AccountRole.WRITABLE_SIGNER, signer: who });
+const plain = (who) => ({ address: who.address, role: AccountRole.WRITABLE });
+
+/** Calls the program. Returns the compute units it used, or its error code as `{ code }`. */
+async function call(tag, accounts, amount) {
+  const data = new Uint8Array(amount === undefined ? 1 : 9);
+  data[0] = tag;
+  if (amount !== undefined) new DataView(data.buffer).setBigUint64(1, amount, true);
   svm.expireBlockhash();
   const message = pipe(
     createTransactionMessage({ version: 0 }),
@@ -28,25 +30,47 @@ async function send(data, { signed = true, target = to.address } = {}) {
     (m) => appendTransactionMessageInstruction({ programAddress: program.address, accounts, data }, m),
   );
   const result = svm.sendTransaction(await signTransactionMessageWithSigners(message));
-  return result instanceof FailedTransactionMetadata ? result.err().err().code : 0;
+  return result instanceof FailedTransactionMetadata ? { code: result.err().err().code } : Number(result.computeUnitsConsumed());
 }
+const open = (who = owner, at = vault) => call(0, [signs(who), signs(at), SYSTEM]);
+const deposit = (amount, who = owner, at = vault) => call(1, [signs(who), plain(at), SYSTEM], amount);
+const withdraw = (amount, who = signs(owner), at = vault) => call(2, [who, plain(at)], amount);
+const worked = (used) => assert.equal(typeof used, "number", JSON.stringify(used));
+const held = (at = vault) => svm.getBalance(at.address);
 
-/** The instruction's number, then the lamports. */
-function data(amount) {
-  const bytes = new Uint8Array(9);
-  new DataView(bytes.buffer).setBigUint64(1, amount, true);
-  return bytes;
-}
+worked(await open());
+const rent = held();
 
-test("sends lamports", async () => {
-  assert.equal(await send(data(5_000_000n)), 0);
-  assert.equal(svm.getBalance(to.address), 5_000_000n);
+test("puts SOL in and takes it out", async (t) => {
+  const used = [await deposit(5_000n), await withdraw(2_000n)];
+  used.forEach(worked);
+  assert.equal(held(), rent + 3_000n);
+  worked(await withdraw(3_000n));
+  assert.equal(held(), rent);
+  t.diagnostic(`compute units: deposit ${used[0]}, withdraw ${used[1]}`);
 });
 
-test("refuses bad calls", async () => {
-  assert.equal(await send(data(1n), { signed: false }), 10, "not signed");
-  assert.equal(await send(data(1n), { target: from.address }), 2, "the same account twice");
-  assert.equal(await send(data(1n).slice(0, 8)), 5, "short data");
-  assert.equal(await send(new Uint8Array([9])), 5, "no such instruction");
-  assert.equal(svm.getBalance(to.address), 5_000_000n);
+test("refuses thieves", async () => {
+  worked(await deposit(1_000n));
+  assert.deepEqual(await withdraw(1n, signs(thief)), { code: NOT_OWNER });
+  assert.deepEqual(await withdraw(1n, plain(owner)), { code: NOT_SIGNED });
+  assert.deepEqual(await withdraw(1_001n), { code: TOO_MUCH });
+  assert.deepEqual(await withdraw(2n ** 64n - 1n), { code: TOO_MUCH });
+  assert.equal(typeof (await withdraw(1n, signs(owner), thief)), "object", "an account that isn't a vault");
+  assert.equal(typeof (await open(thief)), "object", "opened twice");
+  assert.equal(held(), rent + 1_000n);
+  worked(await withdraw(1_000n));
+});
+
+test("200 random calls never lose a lamport", async () => {
+  let balance = 0n;
+  for (let i = 0; i < 200; i++) {
+    const amount = BigInt(Math.floor(Math.random() * 1_000_000));
+    const [putsIn, steals] = [Math.random() < 0.5, Math.random() < 0.3];
+    const result = putsIn ? await deposit(amount, steals ? thief : owner) : await withdraw(amount, signs(steals ? thief : owner));
+    if (putsIn) balance += amount;
+    else if (!steals && amount <= balance) balance -= amount;
+    else assert.equal(typeof result, "object", "this had to be refused");
+    assert.equal(held(), rent + balance);
+  }
 });

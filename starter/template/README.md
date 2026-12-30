@@ -1,16 +1,27 @@
 # my-program
 
-A Solana program written in Rattle with [rat-sdk](https://github.com/fwmu/rat-sdk). The code is in `src/lib.rt`.
+A Solana program written in Rattle with [rat-sdk](https://github.com/fwmu/rat-sdk). Your program is in `src/lib.rt`, and its rules are in `src/rules.rt`.
 
 You need Node 20.18 or newer, Rust and the [Solana CLI](https://solana.com/docs/intro/installation).
 
 ```sh
 npm install
-npm run build
 npm test
 ```
 
-The build makes `target/deploy/my_program.so`, and `test.js` runs it in LiteSVM, a Solana runtime on your own machine. Neither runs Rattle's compiler, so they prove nothing. rat-sdk's README says how the two fit together.
+This builds `target/deploy/my_program.so`, and `test.js` runs it in LiteSVM, a Solana runtime on your own machine.
+
+## The proof
+
+Tests try some inputs. A proof covers all of them. In `src/rules.rt`, each `ensures` says something that must always be true. Push to GitHub, and [Rattle](https://github.com/anthropics/rattle)'s compiler proves them in the Prove check. It's the same file that your program is built from.
+
+Try to break it: change a check in `src/rules.rt`, such as `!signed` to `false`, and push. The check turns red and says which rule failed.
+
+On x86-64 Linux with Bazel, `npm run prove` does the same on your own machine. `proofs.antt` picks how Rattle looks for a proof. For harder rules you'll write some of the steps there, as [these do](https://github.com/fwmu/rat-sdk/tree/main/proofs).
+
+It proves the rules, not the whole program. That `src/lib.rt` calls them with the right values is tested, not proven. `prove.sh` uses an unofficial build of Rattle, and accepts only that exact file.
+
+## Devnet
 
 Put it on devnet with one command. You don't need SOL or a wallet:
 

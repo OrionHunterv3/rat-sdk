@@ -146,11 +146,11 @@ jobs:
         run: |
           starter/copy.sh
           node --test starter/deploy.test.js
-          node starter/npm/new.js hello-rat
-          printf '[patch.crates-io]\nrat-sdk = { path = "../sdk" }\nrat-build = { path = "../rat-build" }\n' >> hello-rat/Cargo.toml
-          (cd hello-rat && cargo build-sbf --arch v3 --tools-version v1.59)
-          (cd hello-rat && npm install --no-audit --no-fund && npm test)
-          cd bench && cargo +1.99.1 run --locked --example starter ../hello-rat/target/deploy/hello_rat.so
+          for kind in vault blank; do
+            node starter/npm/new.js new hello-$kind $([ $kind = blank ] && echo --blank)
+            printf '[patch.crates-io]\nrat-sdk = { path = "../sdk" }\nrat-build = { path = "../rat-build" }\n' >> hello-$kind/Cargo.toml
+            (cd hello-$kind && npm install --no-audit --no-fund && npm test)
+          done
       - name: Keep the programs, for the website
         run: |
           mkdir bench/programs
@@ -280,6 +280,7 @@ jobs:
           copy probe bench/probe/src
           for n in counter transfer-sol pda-rent-payer program-derived-addresses; do copy port_${n//-/_} ports/$n/src; done
           copy starter starter/template/src
+          copy starter_blank starter/blank/src
           cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...
       - name: Prove the rules
         run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve //swap //staking //extensions //escrow //piggy
