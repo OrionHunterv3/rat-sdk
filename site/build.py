@@ -196,6 +196,13 @@ shutil.copy(here / "piggy-card.png", out / "piggy" / "card.png")
 if wasm.exists():
     shutil.copy(wasm, out / "piggy" / "rules.wasm")
 
+# The Game Boy signer. Its ROM and emulator come from github.com/fwmu/gameboy-signer.
+(out / "gameboy").mkdir()
+(out / "gameboy" / "index.html").write_text((here / "gameboy.html").read_text().replace("{{STYLE}}", style))
+shutil.copy(here / "gameboy-page.js", out / "gameboy" / "page.js")
+for f in ("gb.js", "signer.gb", "signer.json", "card.png"):
+    shutil.copy(here / "gameboy" / f, out / "gameboy" / f)
+
 # The bounty. The page names one file by its size, so it has to be the one that's deployed.
 (out / "bounty").mkdir()
 (out / "bounty" / "index.html").write_text((here / "bounty.html").read_text().replace("{{STYLE}}", style))
