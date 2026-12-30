@@ -222,6 +222,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 proofs/same.py
+      - run: python3 proofs/same_broken.py
       - run: cd sdk && cargo test --release
       - run: cd rat-build && cargo test
       - run: cd rat-check && cargo test

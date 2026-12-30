@@ -76,7 +76,7 @@ fn take(input: Input<8>) -> Result<(), u64> {
     finish(deal, offer, &mut vault, &mut taker_gets, &mut maker)
 }
 
-/// Gives the tokens back to the maker.
+/// Gives the tokens back to the maker, in whichever token account they name.
 /// accounts: [maker: signer mut, offer: mut, vault: mut, tokens: mut, token]
 /// data: []
 fn cancel(input: Input<5>) -> Result<(), u64> {

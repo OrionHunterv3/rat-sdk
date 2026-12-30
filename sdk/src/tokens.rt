@@ -1,9 +1,14 @@
 //! Coins of either token program: SPL Token or Token-2022.
 //!
 //! A Token-2022 coin can take a fee from each transfer, run another program, or let someone
-//! take tokens from any account. `coin` and `transfer` refuse all of those with
-//! `ERR_EXTENSION`, so an amount that is sent is the amount that arrives, and tokens that a
-//! program holds stay there. As with SPL Token, a coin's maker may still be able to freeze accounts.
+//! take tokens from any account. Everything here that brings in a coin's tokens or makes an
+//! account for them refuses all of those with `ERR_EXTENSION`: `coin`, `transfer`, `mint_to`,
+//! `initialize_account` and `create_associated`. So an amount that is sent is the amount that
+//! arrives, and tokens that a program holds stay there. As with SPL Token, a coin's maker may
+//! still be able to freeze accounts.
+//!
+//! `burn`, `close` and `end_minting` take any coin, so that nobody gets stuck with one. `holding`
+//! sees only the token account, so call `coin` on the mint before you count on what it holds.
 //!
 //! If a program only needs SPL Token, `token` costs less.
 use crate::{cpi::invoke, extensions::harmless, refuse, same, token::{self, Coin, Holding, TOKEN}, Account, Address, ERR_EXTENSION, ERR_TOKEN};
@@ -101,7 +106,7 @@ impl Program {
         token::initialize_account_by(self.0, account, mint, authority)
     }
 
-    /// As `token::mint_to`.
+    /// As `token::mint_to`. It checks the coin with `coin` first.
     #[inline(always)]
     pub fn mint_to(
         &self,
@@ -111,6 +116,7 @@ impl Program {
         amount: u64,
         signers: &[&[&[u8]]],
     ) -> Result<(), u64> {
+        self.coin(mint)?;
         token::mint_to_by(self.0, mint, to, authority, amount, signers)
     }
 
@@ -138,7 +144,8 @@ impl Program {
     pub fn close(&self, account: &mut Account, to: &mut Account, authority: &mut Account, signers: &[&[&[u8]]]) -> Result<(), u64> {
         token::close_by(self.0, account, to, authority, signers)
     }
-    /// As `token::create_associated`.
+
+    /// As `token::create_associated`. It checks the coin with `coin` first.
     #[inline(always)]
     pub fn create_associated(
         &self,
@@ -149,6 +156,7 @@ impl Program {
         system: &mut Account,
         token: &mut Account,
     ) -> Result<(), u64> {
+        self.coin(mint)?;
         token::create_associated_by(self.0, payer, account, owner, mint, system, token)
     }
 }

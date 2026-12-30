@@ -2,7 +2,7 @@ name: bytes
 # Breaks the vault in every way that proofs/bytes/broken.py knows, and checks that the proof notices.
 on:
   push:
-    branches: [main]
+    branches: [main, 'release-*']
     paths: [proofs/bytes/**, .github/workflows/bytes.yml]
 permissions:
   contents: read

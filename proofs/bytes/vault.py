@@ -77,12 +77,19 @@ def transfer(vm, p):
     facts.append(rd(sent, 4) == 2)
     if vm.can(p.conds + [Not(And(*facts))]):
         raise Refused("the call isn't a transfer from the user to the vault")
-    p.calls.append(rd(sent + 4))
-    # If it fails, the whole transaction does. It can't change registers 6 to 10, and we forget 1 to 5.
+    amount = rd(sent + 4)
+    p.calls.append(amount)
+    # The runtime writes the new lamports into the program's input before it goes on. The transfer fails
+    # if the user hasn't got that much, or if the vault's lamports wouldn't fit in 64 bits.
+    has, held = rd(acc[0] + LAMPORTS), rd(acc[1] + LAMPORTS)
+    vm.write(p, acc[0] + LAMPORTS, 8, has - amount)
+    vm.write(p, acc[1] + LAMPORTS, 8, held + amount)
+    # It can't change registers 6 to 10, and we forget 1 to 5.
     R[0] = bv(0)
     for r in range(1, 6):
         R.pop(r, None)
     p.regs = dict(R)
+    return And(ULE(amount, has), ULE(held, bv(-1) - amount))
 
 
 SYSCALLS = {murmur3(b"sol_invoke_signed_c"): transfer}
@@ -143,16 +150,17 @@ def prove(so, say=print):
             # 1. Less in the vault: only a withdrawal, by its owner, who signed, of what they asked for, to them.
             always(p, Implies(took, And(signed, owns, size == 9, d[0] == 2, lam(v) == lam(V) - amount, ULE(amount, lam(V)),
                                         lam(u) == lam(U) + amount, ULE(amount, left(V)), left(v) == left(V) - amount)), "the vault can lose SOL")
-            # 2. Lamports move only between these two, and none appear, vanish or wrap around.
-            always(p, And(ULE(lam(U), lam(u)), ULE(lam(v), lam(V)), lam(U) + lam(V) == lam(u) + lam(v),
+            # 2. Lamports move only between these two, one way, and none appear, vanish or wrap around.
+            up, down = And(ULE(lam(U), lam(u)), ULE(lam(v), lam(V))), And(ULE(lam(u), lam(U)), ULE(lam(V), lam(v)))
+            always(p, And(down if gave else up, lam(U) + lam(V) == lam(u) + lam(v),
                           lam(u) - lam(U) == lam(V) - lam(v)), "lamports don't add up")
             # 3. A new owner: only for a vault that was all zeros and signed. It becomes the user.
             empty = And(*[V[DATA + i] == 0 for i in range(40)])
             always(p, Or(same(v, DATA, V, DATA, 32), And(empty, V[1] != 0, size == 1, d[0] == 0, same(v, DATA, U, KEY, 32))), "the owner can change")
-            # 4. The recorded balance: only a deposit raises it, by what the call moves, and it can't wrap.
+            # 4. The recorded balance: only a deposit raises it, by what the vault gets from the user, and it can't wrap.
             if gave:
                 always(p, And(signed, owns, size == 9, d[0] == 1, p.calls[0] == amount, left(v) == left(V) + amount, ULE(left(V), left(v)),
-                              lam(v) == lam(V), lam(u) == lam(U)), "a wrong deposit")
+                              ULE(amount, lam(U)), lam(u) == lam(U) - amount, lam(v) == lam(V) + amount), "a wrong deposit")
             else:
                 always(p, left(V) - left(v) == lam(V) - lam(v), "the recorded balance is wrong")
             # 5. No other byte of any account changes.
@@ -171,7 +179,7 @@ def prove(so, say=print):
             asks = [U[1] == 1, same(V, HELD_BY, vm.blocks["program"].cells, 0, 32), word(V, LEN) == 40, same(V, DATA, U, KEY, 32), size == 9]
             fits = lambda a: ULE(amount, bv(-1) - a)
             out = asks + [d[0] == 2, ULE(amount, word(V, DATA + 32)), ULE(amount, word(V, LAMPORTS)), fits(word(U, LAMPORTS))]
-            into = asks + [d[0] == 1, fits(word(V, DATA + 32))]
+            into = asks + [d[0] == 1, fits(word(V, DATA + 32)), ULE(amount, word(U, LAMPORTS)), fits(word(V, LAMPORTS))]
             for p, r0 in done:
                 if vm.can(p.conds + out + [r0 != 0]):
                     raise Refused("the owner's withdrawal can fail")

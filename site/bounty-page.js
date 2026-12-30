@@ -11,10 +11,14 @@ async function ask(method, ...params) {
 
 // Who got in: the wallet that paid for the first transaction to leave the vault with less than before.
 // It reads the vault's transactions oldest first, a few at a time, so devnet doesn't turn it away.
+// Devnet lists 1,000 at a time, newest first, so it goes back until there are no older ones.
 const seen = new Set();
-let thief = null;
+let thief = null, until;
 async function search() {
-  const list = await ask("getSignaturesForAddress", VAULT, { limit: 1000, commitment: "confirmed" });
+  const list = [];
+  for (let page; !page || page.length === 1000; list.push(...page)) {
+    page = await ask("getSignaturesForAddress", VAULT, { limit: 1000, commitment: "confirmed", before: list.at(-1)?.signature, until });
+  }
   const fresh = list.filter((t) => !t.err && !seen.has(t.signature)).reverse();
   for (const { signature } of fresh.slice(0, 5)) {
     const t = await ask("getTransaction", signature, { encoding: "jsonParsed", commitment: "confirmed", maxSupportedTransactionVersion: 0 });
@@ -22,6 +26,8 @@ async function search() {
     seen.add(signature);
     if (i >= 0 && t.meta.postBalances[i] < t.meta.preBalances[i]) { thief = { wallet: keys[0].pubkey, signature }; return; }
   }
+  // All of these are read, so next time it asks only for newer ones.
+  if (fresh.length <= 5 && list.length) until = list[0].signature;
 }
 
 // Everything here comes from Solana. If that can't be read, it says so instead of guessing.

@@ -47,6 +47,7 @@ class Block:
 class Path:
     def __init__(self, pc, regs, conds, mem, calls, trail):
         self.pc, self.regs, self.conds, self.mem, self.calls, self.trail = pc, regs, conds, mem, calls, trail
+        self.stopped = False  # Whether a call failed, which ends the program.
 
     def fork(self, pc, cond=None):
         return Path(pc, dict(self.regs), self.conds + ([cond] if cond is not None else []),
@@ -140,7 +141,16 @@ class Machine:
                 if op == 0x85:
                     if s != 0 or imm % (1 << 32) not in self.syscalls:
                         raise Refused(f"instruction {p.pc}: an unknown call")
-                    self.syscalls[imm % (1 << 32)](self, p)
+                    works = self.syscalls[imm % (1 << 32)](self, p)
+                    # If it can fail, that's a path of its own. It ends here, since the runtime ends the program too.
+                    if works is not None:
+                        if self.can(p.conds + [Not(works)]):
+                            stop = p.fork(p.pc, Not(works))
+                            stop.stopped = True
+                            done.append((stop, bv(1)))
+                        if not self.can(p.conds + [works]):
+                            break
+                        p.conds.append(works)
                 elif kind == 7:
                     b, a = R[s] if op & 8 else I, R[d]
                     if a is None and op >> 4 != 11 or b is None:

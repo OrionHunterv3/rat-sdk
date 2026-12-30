@@ -124,7 +124,7 @@ It makes two coins, offers one for the other, and takes the offer. It refuses to
 
 ## Deploy yours
 
-Devnet and mainnet only take new programs built as SBPF v3, so build with `cargo build-sbf --arch v3 --tools-version v1.59`. This needs `rat-build` 0.1.1. The Solana CLI 3.0.13 can't deploy the result, so use a newer one.
+Devnet and mainnet only take new programs built as SBPF v3, so build with `cargo build-sbf --arch v3 --tools-version v1.59`. This needs `rat-build` 0.1.1 or newer. The Solana CLI 3.0.13 can't deploy the result, so use a newer one.
 
 ## Compute units
 
@@ -165,7 +165,7 @@ The first of these is about the program that's deployed. Rattle checks the rest,
   - Only a vault that is empty and has signed can get an owner. After that, the owner never changes.
   - The recorded balance matches what moved. No other byte of any account changes, and nothing overflows.
   - It never reads or writes outside the accounts, the data and its own stack, and it always ends.
-  - It never refuses its owner a deposit that fits in 64 bits, or a withdrawal of what the vault has recorded and holds.
+  - It never refuses its owner a deposit that they can pay and that fits in 64 bits, or a withdrawal of what the vault has recorded and holds.
 
   This doesn't rely on Rattle, Rust's compiler, `rat-build` or rat-sdk. It relies on [Z3](https://github.com/Z3Prover/z3), and on [our description](proofs/bytes/sbpf.py) of Solana's instructions, input and System program. CI compares that description with Solana's own virtual machine on 4,000 random calls, and [breaks the vault](proofs/bytes/broken.py) in 284 ways. The proof refuses 267 of them, and the other 17 can't lose SOL.
 
@@ -193,7 +193,7 @@ CI also breaks the source on purpose in thirty-eight ways and checks that Rattle
 
 ## What is trusted or only tested
 
-- **A few tiny functions**: `byte` and `word` in [`walk.rt`](sdk/src/walk.rt), `equal` and `zero` in [`checks.rt`](vault-rat/src/checks.rt), and `refuse` and `same` in [`lib.rt`](sdk/src/lib.rt). The proofs use simple versions of them. [`same.py`](proofs/same.py) checks that everything else in the proven functions is the same code that ships.
+- **A few tiny functions**: `byte` and `word` in [`walk.rt`](sdk/src/walk.rt), `equal` and `zero` in [`checks.rt`](vault-rat/src/checks.rt), and `refuse` and `same` in [`lib.rt`](sdk/src/lib.rt). The proofs use simple versions of them. [`same.py`](proofs/same.py) checks that these are the ones we read, and that everything else in the proven functions is the same code that ships. CI [tries to fool it](proofs/same_broken.py) in fourteen ways.
 - **The rest of the unsafe code**: turning those places into accounts, reading the instruction data and program ID after them, account fields, and calls into other programs. The reader is tested with random inputs and under Miri. The calls are tested in LiteSVM.
 - **`instructions!`, `state!`, `Args` and `close`.** They are tested, also under Miri. The clock, rent, logs, addresses and token functions are checked against LiteSVM's own answers.
 - **How the token vault, the escrow and the staking program use their checks**, such as running them in the right order, and all of the token vault's own checks. For the launchpad, everything but its price rules: who may trade, and moving the SOL and tokens. These are tested against attacks in [`bench`](bench/src).

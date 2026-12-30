@@ -165,7 +165,10 @@ macro_rules! anchor_state {
         $sees struct $name {
             $($(#[$note])* pub $field: $type),*
         }
-        const _: () = { $($crate::anchor::plain::<$type>();)* };
+        const _: () = {
+            $($crate::anchor::plain::<$type>();)*
+            assert!(u64::from_le_bytes($tag) != 0, "all zeros means that an account is empty");
+        };
         unsafe impl $crate::anchor::AnchorState for $name {
             const TAG: [u8; 8] = $tag;
             const SPACE: u64 = 8 + core::mem::size_of::<$name>() as u64;

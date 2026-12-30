@@ -122,7 +122,8 @@ fn call(program: &Address, metas: &[Meta], infos: &[Info], data: &[u8], signers:
         data: data.as_ptr(),
         data_len: data.len() as u64,
     };
-    // It returns only if the callee succeeded, so there is no error to check.
+    // It returns only if the callee succeeded: when one fails, the runtime ends this program too,
+    // with the callee's error, and undoes the transaction. So there is no error to check here.
     unsafe { sol_invoke_signed_c(&call, infos.as_ptr(), infos.len() as u64, signers.as_ptr(), signers.len() as u64) };
     Ok(())
 }
