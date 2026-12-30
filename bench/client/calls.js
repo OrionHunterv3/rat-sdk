@@ -10,7 +10,7 @@ const [payer, program, stranger, ...who] = await Promise.all(Array.from({ length
 const svm = new LiteSVM(); svm.addProgram(program.address, readFileSync(file))
 const u64 = n => { const b = Buffer.alloc(8); b.writeBigUInt64LE(n); return b }, amounts = [0n, 1n, 5n, L, L - 1n, L + 1n, 2n ** 63n, 2n ** 64n - 1n, 2n ** 64n - L]
 const put = (a, data, lam, by) => svm.setAccount({ address: a, data: new Uint8Array(data), executable: false, lamports: k.lamports(lam), programAddress: by, space: BigInt(data.length) })
-const show = a => { const x = svm.getAccount(a); return x ? { key: hex(enc(a)), by: hex(enc(x.programAddress)), lamports: String(x.lamports), data: hex(x.data) } : { key: hex(enc(a)), by: "00".repeat(32), lamports: "0", data: "" } }
+const show = a => { const x = svm.getAccount(a); return x?.programAddress ? { key: hex(enc(a)), by: hex(enc(x.programAddress)), lamports: String(x.lamports), data: hex(x.data) } : { key: hex(enc(a)), by: "00".repeat(32), lamports: "0", data: "" } }
 const [a, b, c, d, e, f] = who, out = []
 while (out.length < +many) {
   svm.airdrop(payer.address, k.lamports(L)); for (const w of [a, b]) put(w.address, Buffer.alloc(r(4) ? 0 : r(60)), BigInt(r(4)) * L + 5_000_000n, sys)
