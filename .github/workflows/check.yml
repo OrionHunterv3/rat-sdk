@@ -195,11 +195,23 @@ jobs:
   bytes:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash # With this, a failure in front of a `|` counts.
     steps:
       - uses: actions/checkout@v4
       - run: |
           python3 -m venv /tmp/v && /tmp/v/bin/pip -q install z3-solver==5.5.0.0
           /tmp/v/bin/python proofs/bytes/vault.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: A vault that doesn't check its owner is refused
+        run: |
+          python3 - <<'PY'
+          b = bytearray(open("proofs/bytes/bounty.so", "rb").read())
+          b[272 + 8 * 59:280 + 8 * 59] = bytes([5, 0, 0, 0, 0, 0, 0, 0])
+          open("/tmp/broken.so", "wb").write(b)
+          PY
+          ! /tmp/v/bin/python proofs/bytes/vault.py /tmp/broken.so 2> /tmp/why
+          grep "the vault can lose SOL\|the owner's withdrawal can fail\|the prize can be taken" /tmp/why
       - run: |
           (cd bench/client && npm ci --silent && node calls.js ../../proofs/bytes/bounty.so ${{ github.run_number }} 4000) > /tmp/calls.json
           /tmp/v/bin/python proofs/bytes/agree.py < /tmp/calls.json | tee -a "$GITHUB_STEP_SUMMARY"
