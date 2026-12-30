@@ -195,3 +195,11 @@ shutil.copy(here / "piggy-scene.js", out / "piggy" / "scene.js")
 shutil.copy(here / "piggy-card.png", out / "piggy" / "card.png")
 if wasm.exists():
     shutil.copy(wasm, out / "piggy" / "rules.wasm")
+
+# The bounty. The page names one file by its size, so it has to be the one that's deployed.
+(out / "bounty").mkdir()
+(out / "bounty" / "index.html").write_text((here / "bounty.html").read_text().replace("{{STYLE}}", style))
+shutil.copy(here / "bounty-page.js", out / "bounty" / "page.js")
+shutil.copy(here / "bounty-card.png", out / "bounty" / "card.png")
+if built.is_dir():
+    assert hashlib.sha256((built / "vault_rat.so").read_bytes()).hexdigest() == "4d9a05be15e72d6ac8c61e81c782ec082c3ea19c4c47711fc8cefe70a501584b", "the vault isn't the one in the bounty any more"

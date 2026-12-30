@@ -118,6 +118,8 @@ npm run swap -- CcQK2zRd2dBwaFs1F4ZAxXRQspDxaY14mRZ623munxsj my-devnet-key.json
 
 It makes two coins, offers one for the other, and takes the offer. It refuses to run on mainnet, since the escrow is unaudited.
 
+**[Break the vault, win $500](https://ratsdk.fun/bounty/):** our SOL vault is on devnet, locked for good, and nobody has its key. The first person to get any SOL out by 28 February 2027 wins.
+
 **[Get the cheese](CHALLENGE.md):** 100 tokens are locked in that escrow, for a price that nobody can pay. Break it, and your name goes at the top of this page.
 
 ## Deploy yours
