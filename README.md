@@ -137,6 +137,8 @@ The same SOL vault, written with rat-sdk and with Pinocchio 0.12, built as SBPF 
 | Withdraw | 64 | 66 | 87 |
 | Program size, bytes | 1,872 | 1,896 | 2,336 |
 
+[`vault-close`](vault-close/src/lib.rt) is the same vault with a way to close it, for 61 compute units. It has 2,080 bytes, and opens in 60 and withdraws in 66.
+
 The r2 entrypoint is Pinocchio's fastest. The same tricks would work in a Pinocchio program, and this is one small program, so expect others to differ. [The website](https://ratsdk.fun/) also compares Anchor, Steel, Quasar, solana-program and Rootbit. [CI](.github/workflows/check.yml) prints these numbers on each push.
 
 ### A bigger program
@@ -158,7 +160,7 @@ Against Pinocchio's r2 entrypoint this is a tie. Anchor's version finds the addr
 
 ## What is proven
 
-The first of these is about the program that's deployed. Rattle checks the rest, in the source. Both run on each push.
+The first two are about compiled programs, and the first of those is the one that's deployed. Rattle checks the rest, in the source. Both run on each push.
 
 - **[The SOL vault's compiled bytes](proofs/bytes/vault.py)**: all 163 instructions, on every path and for every input. It's the file behind [the bounty](https://ratsdk.fun/bounty/).
   - A vault holds less only after a withdrawal that its owner signed, by exactly what they asked for, and all of it goes to them.
@@ -168,6 +170,8 @@ The first of these is about the program that's deployed. Rattle checks the rest,
   - It never refuses its owner a deposit that they can pay and that fits in 64 bits, or a withdrawal of what the vault has recorded and holds.
 
   This doesn't rely on Rattle, Rust's compiler, `rat-build` or rat-sdk. It relies on [Z3](https://github.com/Z3Prover/z3), and on [our description](proofs/bytes/sbpf.py) of Solana's instructions, input and System program. CI compares that description with Solana's own virtual machine on 4,000 random calls, and [breaks the vault](proofs/bytes/broken.py) in 284 ways. The proof refuses 267 of them, and the other 17 can't lose SOL.
+
+- **[The compiled bytes of the vault that can close](proofs/bytes/vault.py)**: the same for [`vault-close`](vault-close/src/lib.rt), all 189 instructions. Its owner can always close it. Then everything it holds goes to them, also its rent and SOL that was sent to it directly, and nobody else can do it. It assumes that all the lamports there are fit in 64 bits. [CI](.github/workflows/close.yml) builds it, proves it and compares it with LiteSVM on 4,000 random calls.
 
 - **[Finding the accounts](proofs/walk/src/lib.rt)**, for any number of them:
   - `parse_listed` reads the runtime's list of account addresses without going past its end, returns exactly what is listed, and refuses the list if any two addresses are the same.
@@ -197,8 +201,10 @@ CI also breaks the source on purpose in thirty-eight ways and checks that Rattle
 - **The rest of the unsafe code**: turning those places into accounts, reading the instruction data and program ID after them, account fields, and calls into other programs. The reader is tested with random inputs and under Miri. The calls are tested in LiteSVM.
 - **`instructions!`, `state!`, `Args` and `close`.** They are tested, also under Miri. The clock, rent, logs, addresses and token functions are checked against LiteSVM's own answers.
 - **How the token vault, the escrow and the staking program use their checks**, such as running them in the right order, and all of the token vault's own checks. For the launchpad, everything but its price rules: who may trade, and moving the SOL and tokens. These are tested against attacks in [`bench`](bench/src).
-- **The Solana bytecode**, except the SOL vault's. `rat-build` and Solana's Rust compiler make the programs, and no proof here covers the others.
+- **The Solana bytecode**, except that of the two SOL vaults. `rat-build` and Solana's Rust compiler make the programs, and no proof here covers the others.
 - **The Rattle compiler in CI** is an unofficial prebuilt one, pinned by its hash. We built the same bytes from Anthropic's source. [You can use your own](#check-the-proofs-with-your-own-compiler).
+
+[What changed](CHANGELOG.md) in each version, and who found what.
 
 ## Run it
 

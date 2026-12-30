@@ -1,0 +1,30 @@
+# What changed
+
+## Next: rat-sdk 0.3.0 and rat-build 0.1.2
+
+Most of the fixes come from people who tried to break [the vault](https://ratsdk.fun/bounty/). Nobody got its SOL, but they found real mistakes around it. Thank you.
+
+**Update rat-build.** Up to 0.1.1 it could leave code out of the program without an error, if a contract had a brace in a string or a comment, or if a statement started with a variable called `invariant` or `decreases`. No program in this repository was affected.
+
+New:
+
+- `rat_sdk::anchor`: programs that work with an Anchor program's accounts, clients and error codes. [Four are rebuilt with it](ports#readme).
+- `U32`, and `log::numbers`.
+- [`vault-close`](vault-close/src/lib.rt), a vault that its owner can close, proven on its compiled bytes.
+
+Fixed:
+
+- rat-build knows strings, comments and characters, and stops with an error where it isn't sure. Found by [thisALL](https://github.com/fwmu/rat-sdk/issues/7) and [frhn2525](https://github.com/fwmu/rat-sdk/issues/11).
+- rat-build refuses a runtime function whose name isn't plain, instead of calling something else. Found by [jrmaine0](https://github.com/fwmu/rat-sdk/issues/4).
+- `tokens::mint_to` and `create_associated` check the coin's extensions, and `anchor_state!` refuses a tag of zeros. Found by [thisALL](https://github.com/fwmu/rat-sdk/issues/8).
+- The proof of the vault's bytes moves the lamports of a deposit, and follows a transfer that fails. Before, what it said about them meant nothing. What it said about taking SOL out was right. Found by [albincsergo](https://github.com/fwmu/rat-sdk/issues/14).
+- `same.py`, which checks that the proven code is the code that ships, could be fooled. Found by [alwanali22](https://github.com/fwmu/rat-sdk/issues/9) and [jrmaine0](https://github.com/fwmu/rat-sdk/issues/5).
+- The bounty page finds the winner after more than 1,000 transactions. Found by [frhn2525](https://github.com/fwmu/rat-sdk/issues/12).
+
+## rat-build 0.1.1
+
+- Builds for SBPF v3, which devnet and mainnet need.
+
+## rat-sdk 0.2.0
+
+- `tokens`: the same calls for SPL Token and Token-2022, which refuse coins with extensions that can take a fee or take tokens. Its check is proven.
