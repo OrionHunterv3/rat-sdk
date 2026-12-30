@@ -9,3 +9,6 @@ frameworks/blood/*.so
 frameworks/lean/*.so
 bench/launchpad.json
 starter/npm/template/
+proofs/sneak/
+proofs/sneak.json
+__pycache__/
