@@ -1,0 +1,14 @@
+name: bytes
+on:
+  push:
+    branches: [bytes]
+permissions:
+  contents: read
+jobs:
+  prove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m venv /tmp/v && /tmp/v/bin/pip -q install z3-solver==4.15.4.0
+      - run: time /tmp/v/bin/python proofs/bytes/vault.py
