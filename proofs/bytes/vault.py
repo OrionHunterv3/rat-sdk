@@ -193,7 +193,7 @@ def prove(so, say=print):
 
 
 if __name__ == "__main__":
-    so = File(sys.argv[1] if len(sys.argv) > 1 else File(__file__).with_name("vault.so")).read_bytes()
+    so = File(sys.argv[1] if len(sys.argv) > 1 else File(__file__).with_name("bounty.so")).read_bytes()
     print("sha256", hashlib.sha256(so).hexdigest(), "= the bounty's vault" if hashlib.sha256(so).hexdigest() == SHA else "= NOT the bounty's vault")
     r = prove(so)
     text = load_elf(so)[0]

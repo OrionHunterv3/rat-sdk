@@ -1,6 +1,6 @@
 """Breaks the vault one instruction at a time, and checks that the proof notices.
 
-    python proofs/bytes/broken.py [vault_rat.so]
+    python proofs/bytes/broken.py [vault_rat.so [part parts]]
 
 A change can also make no difference to what's proven, such as another error number. Those are
 listed, so that a person can look at each: none of them may be a way to lose SOL.
@@ -54,9 +54,10 @@ def attempt(change):
 
 
 if __name__ == "__main__":
-    so = File(sys.argv[1] if len(sys.argv) > 1 else File(__file__).with_name("vault.so")).read_bytes()
+    so = File(sys.argv[1] if len(sys.argv) > 1 else File(__file__).with_name("bounty.so")).read_bytes()
     prove(so, say=lambda _: None)
-    todo = list(changes(so))
+    part, parts = map(int, sys.argv[2:4]) if len(sys.argv) > 3 else (0, 1)
+    todo = list(changes(so))[part::parts]
     with multiprocessing.Pool() as pool:
         got = pool.map(attempt, todo, chunksize=1)
     why = {}
