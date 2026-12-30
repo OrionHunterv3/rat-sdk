@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          python3 -m venv /tmp/v; /tmp/v/bin/pip -q install z3-solver > /tmp/out 2>&1 && /tmp/v/bin/pip freeze >> /tmp/out
+          set +e; python3 -m venv /tmp/v; /tmp/v/bin/pip -q install z3-solver > /tmp/out 2>&1 && /tmp/v/bin/pip freeze >> /tmp/out
           s=$(date +%s); timeout 600 /tmp/v/bin/python proofs/bytes/vault.py >> /tmp/out 2>&1; c=$?
           echo "exit $c, $(( $(date +%s) - s )) s" >> /tmp/out; cat /tmp/out
           echo "::notice::$(tail -c 3500 /tmp/out | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit $c
