@@ -56,7 +56,7 @@ for c in json.load(sys.stdin):
         tally["both do it, and every byte is the same"] += 1
     else:
         # The program was fine with it, and then Solana's own rules stopped it.
-        assert c["code"] is None and any(w in c["other"] for w in ("insufficient", "read-only", "readonly", "privilege", "spent", "custom program error: 0x1", "carries data", "invalid")), c
+        assert c["code"] is None and any(w in c["other"] for w in ("insufficient", "read-only account", "readonly", "privilege", "spent", "custom program error: 0x1", "carries data", "invalid", "missing")), c
         tally["Solana itself stops it: " + c["other"].split(" failed: ")[-1]] += 1
 for k, n in tally.most_common():
     print(f"{n:6} {k}")

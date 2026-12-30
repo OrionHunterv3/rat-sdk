@@ -19,3 +19,18 @@ jobs:
           s=$(date +%s); timeout 780 /tmp/v/bin/python proofs/bytes/broken.py proofs/bytes/bounty.so ${{ matrix.part }} 8 > /tmp/out 2>&1; c=$?
           echo "exit $c, $(( $(date +%s) - s )) s" >> /tmp/out; cat /tmp/out
           echo "::notice::$(tail -c 3500 /tmp/out | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit $c
+  agree:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set +e; python3 -m venv /tmp/v; /tmp/v/bin/pip -q install z3-solver==5.5.0.0
+          (cd bench/client && npm ci --silent && node calls.js ../../proofs/bytes/bounty.so ${{ matrix.seed }} 5000 > /tmp/calls.json 2> /tmp/out)
+          s=$(date +%s); timeout 780 /tmp/v/bin/python proofs/bytes/agree.py < /tmp/calls.json >> /tmp/out 2>&1; c=$?
+          echo "exit $c, $(( $(date +%s) - s )) s" >> /tmp/out; cat /tmp/out
+          echo "::notice::$(tail -c 3500 /tmp/out | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit $c

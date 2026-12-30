@@ -16,14 +16,14 @@ while (out.length < +many) {
   svm.airdrop(payer.address, k.lamports(L)); for (const w of [a, b]) put(w.address, Buffer.alloc(r(4) ? 0 : r(60)), BigInt(r(4)) * L + 5_000_000n, sys)
   // Vaults: some fine, some empty, some too long, short, damaged or held by another program.
   for (const w of [c, d, e, f]) {
-    let data = r(4) ? Buffer.concat([enc(pick([a, a, b, c]).address), u64(pick(amounts))]) : Buffer.alloc(40)
-    if (!r(6)) data[r(40)] ^= 1 << r(8); if (!r(8)) data = Buffer.concat([data, Buffer.alloc(9)]).subarray(0, r(50))
-    put(w.address, data, BigInt(r(4)) * L + 5_000_000n, r(8) ? program.address : pick([stranger.address, sys]))
+    let data = r(4) ? Buffer.concat([enc(pick([a, a, a, a, a, b, c]).address), u64(r(2) ? 3n * L : pick(amounts))]) : Buffer.alloc(40)
+    if (!r(12)) data[r(40)] ^= 1 << r(8); if (!r(20)) data = Buffer.concat([data, Buffer.alloc(9)]).subarray(0, r(50))
+    put(w.address, data, BigInt(r(4)) * L + 5_000_000n, r(16) ? program.address : pick([stranger.address, sys]))
   }
-  const places = [a.address, b.address, c.address, d.address, e.address, f.address, sys], good = r(3)
-  let list = [good ? a.address : pick(places), good ? pick(places.slice(2, 6)) : pick(places), r(4) ? sys : pick(places)]; if (!r(12)) list = Array.from({ length: r(6) }, () => pick(places))
+  const places = [a.address, b.address, c.address, d.address, e.address, f.address, sys], good = r(5)
+  let list = [good ? a.address : pick(places), good ? pick(places.slice(2, 6)) : pick(places), r(10) ? sys : pick(places)]; if (!r(16)) list = Array.from({ length: r(6) }, () => pick(places))
   const t = r(9) ? r(3) : r(256); let data = Buffer.concat([Buffer.from([t]), t === 0 && r(5) ? Buffer.alloc(0) : u64(r(2) ? pick(amounts) : BigInt(r(2 ** 31)))]); if (!r(10)) data = data.subarray(0, r(data.length + 1)); if (!r(12)) data = Buffer.concat([data, Buffer.from([r(256)])])
-  const signs = list.map(x => x !== sys && r(6) > 0), writes = list.map(x => x !== sys && r(12) > 0)
+  const signs = list.map(x => x !== sys && r(14) > 0), writes = list.map(x => x !== sys && r(20) > 0)
   const accounts = list.map((x, i) => { const w = who.find(w => w.address === x); return signs[i] ? { address: x, role: writes[i] ? k.AccountRole.WRITABLE_SIGNER : k.AccountRole.READONLY_SIGNER, signer: w } : { address: x, role: writes[i] ? k.AccountRole.WRITABLE : k.AccountRole.READONLY } })
   // A flag counts for an account wherever it's listed in the transaction.
   const any = (flags, x) => list.some((y, i) => y === x && flags[i]), before = list.map(x => ({ ...show(x), signer: any(signs, x), writable: any(writes, x) }))
