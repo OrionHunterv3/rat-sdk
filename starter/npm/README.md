@@ -17,6 +17,18 @@ This package makes the starting files and the TypeScript client. The library its
 
 Experimental and unaudited. Don't use it with real funds.
 
+## Change a program without breaking it
+
+```sh
+npx rat-sdk twin old.so new.so
+```
+
+This runs your own tests with both programs side by side. After each transaction, both must have accepted or refused it, with the same error, events and return data, and left every account that it names the same, byte for byte. If not, it shows the first difference.
+
+Use it when you move a program from Anchor or Pinocchio, or make it faster. It works with any two builds of a Solana program, whatever they are written in, if the tests are in JavaScript or TypeScript and use [LiteSVM](https://github.com/LiteSVM/litesvm). It runs `npm test`. For another command, add it at the end: `-- bun test`.
+
+It covers what your tests send, and nothing else. It isn't a proof.
+
 ## Put it on devnet
 
 Put it on devnet with one command. You don't need SOL or a wallet:

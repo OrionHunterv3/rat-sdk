@@ -32,6 +32,8 @@ if (process.argv[2] === "deploy" && process.argv.length < 5) {
   process.exit();
 }
 
+if (process.argv[2] === "twin" && process.argv.length > 3) await import("./twin.js");
+
 let words = process.argv.slice(2);
 const blank = words.includes("--blank");
 words = words.filter((word) => word !== "--blank");
@@ -42,6 +44,7 @@ if (words.length > (words[0] === "new" ? 2 : 1) || !/^[a-z][a-z0-9-]*$/.test(nam
        npx rat-sdk new my-program --blank   one small instruction, to start your own
        npx rat-sdk client src/lib.rt client.ts
        npx rat-sdk deploy
+       npx rat-sdk twin old.so new.so       your tests, on two builds at once
 A name has small letters, digits and dashes, and starts with a letter.`);
   process.exit(1);
 }

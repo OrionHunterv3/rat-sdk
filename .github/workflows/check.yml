@@ -151,6 +151,7 @@ jobs:
             printf '[patch.crates-io]\nrat-sdk = { path = "../sdk" }\nrat-build = { path = "../rat-build" }\n' >> hello-$kind/Cargo.toml
             (cd hello-$kind && npm install --no-audit --no-fund && npm test)
           done
+          PROGRAM=hello-vault node --test starter/twin.test.js
       - name: Keep the programs, for the website
         run: |
           mkdir bench/programs
