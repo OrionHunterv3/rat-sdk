@@ -41,8 +41,13 @@ for c in json.load(sys.stdin):
     used.add((shape, n))
     r0 = number(substitute(r0, *put))
     if r0:
-        assert c["code"] == r0, (r0, c)
-        tally["both refuse, with the same error"] += 1
+        if c["code"] == r0:
+            tally["both refuse, with the same error"] += 1
+        else:
+            # The program had already written to the vault when it refused, and Solana stops it at that write.
+            wrote = any(not p.mem["acc1"][n].eq(vm.blocks["acc1"].cells[n]) for n in range(NAMED))
+            assert c["code"] is None and "read-only account" in c["other"] and wrote and not before[1]["writable"], (r0, c)
+            tally["both refuse: Solana at the first write to a read-only vault, the program a little later"] += 1
         continue
     after, asked = {}, None
     for i, raw in room.items():
@@ -55,11 +60,15 @@ for c in json.load(sys.stdin):
         stop += ["the user can't pay: it's read-only"] * (not user["writable"]) + ["the vault is read-only"] * (not vault["writable"])
         stop += ["the user isn't a plain wallet"] * (user["by"] != bytes(32).hex() or user["data"] != "")
         stop += ["the user hasn't got that much"] * (asked > int(user["lamports"]))
+        if not stop:
+            for i, by in ((0, -asked), (1, asked)):  # What the System program then does.
+                after[i][72:80] = (int.from_bytes(after[i][72:80], "little") + by).to_bytes(8, "little")
+    # An account can't be left with some lamports, but less than Solana's minimum for its size.
+    poor = lambda raw: 0 < int.from_bytes(raw[72:80], "little") < (128 + len(raw) - DATA) * 6960
+    stop += [f"account {i} is left with less than the minimum" for i in room if poor(after[i]) and not poor(room[i])]
     if c["code"] == 0:
         assert not stop, (stop, c)
         for i in room:
-            if p.calls and i < 2:  # What the System program then does with the call.
-                after[i][72:80] = (int.from_bytes(after[i][72:80], "little") + (asked if i else -asked)).to_bytes(8, "little")
             x, got = c["after"][i], after[i]
             assert got[8:40].hex() + got[40:72].hex() == x["key"] + x["by"] and got[DATA:].hex() == x["data"], c
             assert int.from_bytes(got[72:80], "little") == int(x["lamports"]), c
@@ -69,7 +78,8 @@ for c in json.load(sys.stdin):
         assert not (before[0]["writable"] and before[1]["writable"]), c
         tally["Solana stops it, as expected: a write that changes nothing, to a read-only account"] += 1
     else:
-        assert (c["code"] == 1) == (stop == ["the user hasn't got that much"]) or c["code"] is None, (stop, c)
+        # Only a transfer of more than there is has a number of its own, the System program's 1.
+        assert c["code"] is None or c["code"] == 1 and "the user hasn't got that much" in stop, (stop, c)
         tally["Solana stops it, as expected: " + stop[0]] += 1
 for k, n in tally.most_common():
     print(f"{n:6} {k}")
