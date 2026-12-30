@@ -126,6 +126,8 @@ class Machine:
                 if d > 10 or s > 10 or (d == 10 and kind in (0, 1, 4, 7)):
                     raise Refused(f"instruction {p.pc}: a bad register")
                 if op == 0x95:
+                    if R[0] is None:
+                        raise Refused(f"instruction {p.pc}: ends without an answer")
                     done.append((p, simplify(R[0])))
                     break
                 if op == 0x18:
@@ -148,6 +150,8 @@ class Machine:
                     if f is None or op == 0x17:
                         raise Refused(f"instruction {p.pc}: opcode {op:#x} isn't modelled")
                     R[d] = simplify(f())
+                elif op in (0x79, 0x71, 0x69, 0x61, 0x7b, 0x73, 0x6b, 0x63) and R[s] is None or op in (0x7a, 0x72, 0x6a, 0x62, 0x7b, 0x73, 0x6b, 0x63) and R[d] is None:
+                    raise Refused(f"instruction {p.pc}: reads a register that was never set")
                 elif op in (0x79, 0x71, 0x69, 0x61):
                     R[d] = self.read(p, R[s] + off, {0x79: 8, 0x71: 1, 0x69: 2, 0x61: 4}[op])
                 elif op in (0x7a, 0x72, 0x6a, 0x62):
@@ -159,6 +163,8 @@ class Machine:
                         p.pc += 1 + off
                         continue
                     a, b = R[d], R[s] if op & 8 else I
+                    if a is None or b is None:
+                        raise Refused(f"instruction {p.pc}: reads a register that was never set")
                     c = {1: lambda: a == b, 2: lambda: UGT(a, b), 3: lambda: UGE(a, b), 5: lambda: a != b,
                          10: lambda: ULT(a, b), 11: lambda: ULE(a, b)}.get(op >> 4)
                     if c is None:

@@ -57,6 +57,8 @@ def world(shape, ro):
 
 def transfer(vm, p):
     """The one syscall: `sol_invoke_signed_c`. The call has to be a plain transfer from the user to the vault."""
+    if any(p.regs[r] is None for r in range(1, 6)):
+        raise Refused("a call with a register that was never set")
     R, rd = p.regs, lambda at, n=8: vm.read(p, at, n)
     acc = [vm.blocks[n].at for n in ("acc0", "acc1") if n in vm.blocks]
     if len(acc) != 2:
