@@ -4,7 +4,7 @@
 //! are stricter than in Anchor: an instruction takes exactly its accounts, and no account twice.
 use core::mem::align_of;
 
-use crate::{parse_listed, refuse, same, state::Plain, system::SYSTEM, Account, Address, Input};
+use crate::{refuse, same, state::Plain, system::SYSTEM, Account, Address, Takes};
 
 /// The data starts with no instruction's tag.
 pub const NO_INSTRUCTION: u64 = 101;
@@ -86,6 +86,18 @@ impl Account {
         Ok(())
     }
 
+    /// Starts a new account with every byte of the state 0, and gives it to you to fill in. Use it
+    /// for a state too big for the stack. It's an error if the account already holds something.
+    #[inline(always)]
+    pub fn start_anchor<T: AnchorState>(&mut self, program: &Address) -> Result<&mut T, u64> {
+        self.holds_anchor::<T>(program, [0; 8])?;
+        let data = self.data_mut().as_mut_ptr();
+        unsafe {
+            *(data as *mut [u8; 8]) = T::TAG;
+            Ok(&mut *(data.add(8) as *mut T))
+        }
+    }
+
     #[inline(always)]
     fn holds_anchor<T: AnchorState>(&self, program: &Address, tag: [u8; 8]) -> Result<(), u64> {
         if !same(self.owner(), program) {
@@ -116,13 +128,13 @@ pub const fn plain<T: Plain>() {}
 /// # Safety
 /// As for `parse_listed`, and the data has at least eight bytes.
 #[inline(always)]
-pub unsafe fn instruction<'a, const N: usize>(
+pub unsafe fn instruction<'a, I: Takes<'a>>(
     input: *mut u8,
     data: *const u8,
-    run: impl FnOnce(Input<'a, N>) -> Result<(), u64>,
+    run: impl FnOnce(I) -> Result<(), u64>,
 ) -> u64 {
-    match parse_listed::<N>(input, data) {
-        Ok(i) => match run(Input { accounts: i.accounts, data: &i.data[8..], program: i.program }) {
+    match I::read(input, data, 8) {
+        Ok(i) => match run(i) {
             Ok(()) => 0,
             Err(e) => e,
         },

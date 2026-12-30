@@ -11,10 +11,11 @@ use crate::{refuse, same, Account, Address, ERR_OWNER, ERR_STATE};
 /// Both of those must be true, and it must have no padding.
 pub unsafe trait Plain: Copy {}
 unsafe impl Plain for u8 {}
-unsafe impl<const N: usize> Plain for [u8; N] {}
+unsafe impl<T: Plain, const N: usize> Plain for [T; N] {}
 unsafe impl Plain for U64 {}
 unsafe impl Plain for I64 {}
 unsafe impl Plain for U32 {}
+unsafe impl Plain for U16 {}
 
 /// A `u64` in an account.
 #[derive(Clone, Copy)]
@@ -52,6 +53,26 @@ impl U32 {
     }
     #[inline(always)]
     pub fn set(&mut self, value: u32) {
+        self.0 = value.to_le_bytes();
+    }
+}
+
+/// A `u16` in an account.
+#[derive(Clone, Copy)]
+#[repr(transparent)]
+pub struct U16([u8; 2]);
+
+impl U16 {
+    #[inline(always)]
+    pub fn new(value: u16) -> Self {
+        U16(value.to_le_bytes())
+    }
+    #[inline(always)]
+    pub fn get(&self) -> u16 {
+        u16::from_le_bytes(self.0)
+    }
+    #[inline(always)]
+    pub fn set(&mut self, value: u16) {
         self.0 = value.to_le_bytes();
     }
 }
@@ -117,6 +138,18 @@ impl Account {
         Ok(())
     }
 
+    /// Starts a new account with every byte of the state 0, and gives it to you to fill in. Use it
+    /// for a state too big for the stack. It's an error if the account already holds something.
+    #[inline(always)]
+    pub fn start<T: State>(&mut self, program: &Address) -> Result<&mut T, u64> {
+        self.holds::<T>(program, 0)?;
+        let data = self.data_mut().as_mut_ptr();
+        unsafe {
+            *data = T::KIND;
+            Ok(&mut *(data.add(1) as *mut T))
+        }
+    }
+
     #[inline(always)]
     fn holds<T: State>(&self, program: &Address, kind: u8) -> Result<(), u64> {
         if !same(self.owner(), program) {
@@ -128,6 +161,36 @@ impl Account {
         }
         Ok(())
     }
+}
+
+/// Declares a part that a state can hold, or a list of: `pools: [Pool; 64]`.
+///
+/// ```ignore
+/// part! {
+///     pub struct Pool {
+///         coin: Address,
+///         amount: U64,
+///     }
+/// }
+/// ```
+#[macro_export]
+macro_rules! part {
+    ($(#[$about:meta])* $sees:vis struct $name:ident {
+        $($(#[$note:meta])* $field:ident: $type:ty),* $(,)?
+    }) => {
+        $(#[$about])*
+        #[derive(Clone, Copy)]
+        #[repr(C)]
+        $sees struct $name {
+            $($(#[$note])* pub $field: $type),*
+        }
+        const _: () = {
+            $($crate::anchor::plain::<$type>();)*
+            assert!(core::mem::align_of::<$name>() == 1);
+        };
+        // Its fields are all `Plain` and start at any address, so there is no padding between them.
+        unsafe impl $crate::state::Plain for $name {}
+    };
 }
 
 /// Declares what an account stores. The number tells kinds apart, so give each its own, from 1.

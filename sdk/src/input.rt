@@ -1,5 +1,5 @@
 //! Turns the runtime's input into accounts, at the places that `walk` finds.
-use crate::{refuse, walk::{listed, walk}, Address, ERR_ACCOUNTS, ERR_DUPLICATE};
+use crate::{refuse, rest::{parse_rest, InputRest}, walk::{listed, walk}, Address, ERR_ACCOUNTS, ERR_DUPLICATE};
 
 /// The runtime's fixed header, which each account's data follows.
 #[repr(C)]
@@ -77,6 +77,11 @@ impl Account {
             (*self.0).owner = [0; 32];
         }
     }
+    /// The account at this address in the input, which must be one that `listed` found.
+    #[inline(always)]
+    pub(crate) unsafe fn at(address: usize) -> Self {
+        Account(address as *mut Header)
+    }
     #[inline(always)]
     pub(crate) fn header(&self) -> *mut Header {
         self.0
@@ -129,18 +134,43 @@ pub unsafe fn parse_listed<'a, const N: usize>(input: *mut u8, data: *const u8) 
     Ok(Input { accounts, data: core::slice::from_raw_parts(data, len), program: &*program })
 }
 
+/// What an instruction can take: `Input` or `InputRest`.
+pub trait Takes<'a>: Sized {
+    /// Reads it, without the first `tag` bytes of the data.
+    ///
+    /// # Safety
+    /// As for `parse_listed`, and the data has at least `tag` bytes.
+    unsafe fn read(input: *mut u8, data: *const u8, tag: usize) -> Result<Self, u64>;
+}
+
+impl<'a, const N: usize> Takes<'a> for Input<'a, N> {
+    #[inline(always)]
+    unsafe fn read(input: *mut u8, data: *const u8, tag: usize) -> Result<Self, u64> {
+        let i = parse_listed::<N>(input, data)?;
+        Ok(Input { accounts: i.accounts, data: &i.data[tag..], program: i.program })
+    }
+}
+
+impl<'a, const N: usize> Takes<'a> for InputRest<'a, N> {
+    #[inline(always)]
+    unsafe fn read(input: *mut u8, data: *const u8, tag: usize) -> Result<Self, u64> {
+        let i = parse_rest::<N>(input, data)?;
+        Ok(InputRest { accounts: i.accounts, rest: i.rest, data: &i.data[tag..], program: i.program })
+    }
+}
+
 /// Runs one instruction of `instructions!`, on the data after its first byte.
 ///
 /// # Safety
 /// As for `parse_listed`, and the data isn't empty.
 #[inline(always)]
-pub unsafe fn instruction<'a, const N: usize>(
+pub unsafe fn instruction<'a, I: Takes<'a>>(
     input: *mut u8,
     data: *const u8,
-    run: impl FnOnce(Input<'a, N>) -> Result<(), u64>,
+    run: impl FnOnce(I) -> Result<(), u64>,
 ) -> u64 {
-    match parse_listed::<N>(input, data) {
-        Ok(i) => match run(Input { accounts: i.accounts, data: &i.data[1..], program: i.program }) {
+    match I::read(input, data, 1) {
+        Ok(i) => match run(i) {
             Ok(()) => 0,
             Err(e) => e,
         },

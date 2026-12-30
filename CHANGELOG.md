@@ -1,5 +1,15 @@
 # What changed
 
+## Next
+
+For programs that use many accounts, such as ones that swap through Jupiter. [hopSOL](https://github.com/hopsol-labs/hopsol) is the first.
+
+- `InputRest`: any number of accounts after the named ones. They may repeat, and the compiler makes sure that this is safe.
+- `rest.forward` passes up to 64 of them on to another program.
+- `part!`, for lists in a state, and `U16`.
+- `start` fills in a new account in place, for a state that is too big for the stack.
+- `address("…")`: addresses as text, worked out when you build.
+
 ## rat-sdk 0.3.0 and rat-build 0.1.2, 31 December 2026
 
 Most of the fixes come from people who tried to break [the vault](https://ratsdk.fun/bounty/). Nobody got its SOL, but they found real mistakes around it. Thank you.

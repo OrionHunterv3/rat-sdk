@@ -1,0 +1,51 @@
+//! Addresses as people write them.
+use crate::Address;
+
+/// The address that `text` stands for, worked out when you build:
+///
+/// ```ignore
+/// const JUPITER: Address = address("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4");
+/// ```
+///
+/// It panics if `text` isn't an address, which stops the build if it's in a `const`.
+pub const fn address(text: &str) -> Address {
+    let text = text.as_bytes();
+    let mut out = [0u8; 32];
+    let mut zeros = 0;
+    let mut i = 0;
+    while i < text.len() {
+        let mut carry = digit(text[i]);
+        if carry == 0 && zeros == i {
+            zeros += 1;
+        }
+        // out = out * 58 + digit, from the last byte to the first.
+        let mut at = 32;
+        while at > 0 {
+            at -= 1;
+            carry += out[at] as u32 * 58;
+            out[at] = (carry % 256) as u8;
+            carry /= 256;
+        }
+        assert!(carry == 0, "this is longer than an address");
+        i += 1;
+    }
+    // Each `1` at the start stands for a byte that is 0. So this knows if `text` is too short.
+    let mut empty = 0;
+    while empty < 32 && out[empty] == 0 {
+        empty += 1;
+    }
+    assert!(empty == zeros, "this isn't 32 bytes long");
+    out
+}
+
+const fn digit(c: u8) -> u32 {
+    let letters = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+    let mut i = 0;
+    while i < 58 {
+        if letters[i] == c {
+            return i as u32;
+        }
+        i += 1;
+    }
+    panic!("an address has no such letter")
+}
