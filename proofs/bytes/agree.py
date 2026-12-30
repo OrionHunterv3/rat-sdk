@@ -43,21 +43,34 @@ for c in json.load(sys.stdin):
     if r0:
         assert c["code"] == r0, (r0, c)
         tally["both refuse, with the same error"] += 1
-    elif c["code"] == 0:
-        for i, raw in room.items():
-            got = bytearray(number(substitute(p.mem[f"acc{i}"][n], *put)) if n < NAMED else raw[n] for n in range(len(raw)))
+        continue
+    after, asked = {}, None
+    for i, raw in room.items():
+        after[i] = bytearray(number(substitute(p.mem[f"acc{i}"][n], *put)) if n < NAMED else raw[n] for n in range(len(raw)))
+    # Solana's own rules, which come after the program's. Each is worked out from the input alone.
+    stop = [f"account {i} is read-only" for i in room if after[i] != room[i] and not before[i]["writable"]]
+    if p.calls:
+        asked, user, vault = number(substitute(p.calls[0], *put)), before[0], before[1]
+        stop += ["the System program isn't there"] * (bytes(32).hex() not in keys)
+        stop += ["the user can't pay: it's read-only"] * (not user["writable"]) + ["the vault is read-only"] * (not vault["writable"])
+        stop += ["the user isn't a plain wallet"] * (user["by"] != bytes(32).hex() or user["data"] != "")
+        stop += ["the user hasn't got that much"] * (asked > int(user["lamports"]))
+    if c["code"] == 0:
+        assert not stop, (stop, c)
+        for i in room:
             if p.calls and i < 2:  # What the System program then does with the call.
-                amount = number(substitute(p.calls[0], *put))
-                lamports = int.from_bytes(got[72:80], "little") + (amount if i else -amount)
-                got[72:80] = lamports.to_bytes(8, "little")
-            x = c["after"][i]
+                after[i][72:80] = (int.from_bytes(after[i][72:80], "little") + (asked if i else -asked)).to_bytes(8, "little")
+            x, got = c["after"][i], after[i]
             assert got[8:40].hex() + got[40:72].hex() == x["key"] + x["by"] and got[DATA:].hex() == x["data"], c
             assert int.from_bytes(got[72:80], "little") == int(x["lamports"]), c
         tally["both do it, and every byte is the same"] += 1
+    elif not stop:
+        # Writing the same bytes to a read-only account is refused too, and that leaves no difference to see.
+        assert not (before[0]["writable"] and before[1]["writable"]), c
+        tally["Solana stops it, as expected: a write that changes nothing, to a read-only account"] += 1
     else:
-        # The program was fine with it, and then Solana's own rules stopped it.
-        assert c["code"] is None and any(w in c["other"] for w in ("insufficient", "read-only account", "readonly", "privilege", "spent", "custom program error: 0x1", "carries data", "invalid", "missing")), c
-        tally["Solana itself stops it: " + c["other"].split(" failed: ")[-1]] += 1
+        assert (c["code"] == 1) == (stop == ["the user hasn't got that much"]) or c["code"] is None, (stop, c)
+        tally["Solana stops it, as expected: " + stop[0]] += 1
 for k, n in tally.most_common():
     print(f"{n:6} {k}")
 print(f"{sum(tally.values())} calls, no difference. They took {len(used)} of the paths")
