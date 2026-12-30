@@ -182,14 +182,28 @@ function mine() {
 for (const b of document.querySelectorAll("[data-net]")) b.onclick = async () => {
   if (b.dataset.net === net || $("go").disabled) return;
   net = b.dataset.net; localStorage.setItem("pocket-signer-net", net); await open();
+  // A new test Game Boy gets its first SOL by itself.
+  if (net === "devnet" && me) { await balance().catch(() => {}); if (lamports === 0 && !localStorage.getItem("pocket-signer-gift")) { localStorage.setItem("pocket-signer-gift", "1"); drip() } }
 };
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText(to58(me)); say("Copied.") } catch { getSelection().selectAllChildren($("mine")); say("Press Ctrl+C or Command+C to copy it.") } };
-$("drop").onclick = async () => {
-  $("drop").disabled = true; say("Asking the devnet faucet…");
-  try { if (await landed("devnet", await rpc("devnet", "requestAirdrop", to58(me), 1e9)) === "in") { await balance(); say("You have 1 more test SOL.") } else say("The faucet is slow. It may still come.") }
-  catch { say("The faucet has run dry for now. Copy your address, and ask at", true); const a = document.createElement("a"); a.href = "https://faucet.solana.com"; a.target = "_blank"; a.rel = "noopener"; a.textContent = "faucet.solana.com"; $("say").append(" ", a) }
-  $("drop").disabled = false;
-};
+/** Free test SOL: from our own faucet, or else from Solana's. */
+async function drip() {
+  const mine = me; $("drop").disabled = true; say("Getting you some free test SOL…");
+  try {
+    const { value } = await rpc("devnet", "getLatestBlockhash", { commitment: "confirmed" });
+    const r = await fetch("drip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: to58(mine), blockhash: value.blockhash }) });
+    const id = r.ok ? await rpc("devnet", "sendTransaction", (await r.json()).transaction, { encoding: "base64", preflightCommitment: "confirmed" })
+      : await rpc("devnet", "requestAirdrop", to58(mine), 1e9);
+    const end = await landed("devnet", id);
+    if (mine !== me) return;
+    if (end === "in") { await balance(); say("You have free test SOL. Try sending some.") } else say("The faucet is slow. It may still come.");
+  } catch {
+    if (mine !== me) return;
+    say("No free test SOL right now. Copy your address, and ask at ", true);
+    const a = document.createElement("a"); a.href = "https://faucet.solana.com"; a.target = "_blank"; a.rel = "noopener"; a.textContent = "faucet.solana.com"; $("say").append(a);
+  } finally { $("drop").disabled = false }
+}
+$("drop").onclick = drip;
 
 // ---- reading any transaction ----
 function bytesOf(text) {
