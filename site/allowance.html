@@ -24,6 +24,10 @@ h1 { margin: 0; color: var(--strong); font-size: clamp(38px, 5.4vw, 60px); line-
 h1 em { color: var(--red); font-style: normal }
 .lead { margin: 16px 0 0; font-size: 18px }
 .lead b { color: var(--strong); font-weight: 600; white-space: nowrap }
+.real { display: block; margin: 20px 0 0; padding: 14px 18px; border: 1px solid var(--red); border-radius: 12px; color: var(--strong); font-size: 17px; line-height: 1.4; text-decoration: none }
+.real b { display: block; font-size: 22px; letter-spacing: -.02em; font-weight: 600 }
+.real:hover { background: color-mix(in srgb, var(--red) 9%, transparent) }
+#real { scroll-margin-top: 24px }
 #play { grid-area: play; margin-top: 24px }
 #moves { display: flex; flex-wrap: wrap; gap: 8px }
 #moves button, .plain { padding: 9px 15px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--strong); font: inherit; font-size: 15px; cursor: pointer }
@@ -88,7 +92,7 @@ h1 em { color: var(--red); font-style: normal }
 <div class="top">
 <div class="say">
 <h1>Rob this <em>AI agent</em></h1>
-<p class="lead">You stole its key. Its account on Solana’s test network holds <b id="inside">1 SOL</b>, and a program lets that key spend <b id="limit">0.01 SOL a day</b>. Take what you can.</p>
+{{TOP}}<p class="lead"><b>Practice round:</b> you stole its key. Its account holds <b id="inside">1 SOL</b> of free test money, and a program lets that key spend <b id="limit">0.01 SOL a day</b>. Take what you can.</p>
 <noscript><p>This page needs JavaScript to ask Solana.</p></noscript>
 </div>
 <div id="right">

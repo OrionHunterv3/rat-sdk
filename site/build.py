@@ -249,7 +249,8 @@ shutil.copy(here / "hungry-card.png", out / "hungry" / "card.png")
 # The prize on mainnet shows up once its agent's key is in here for everyone.
 key = here / "allowance" / "prize-key.json"
 prize = (here / "allowance" / "prize.html").read_text().replace("{{KEY}}", key.read_text().strip()) if key.exists() else ""
-(out / "allowance" / "index.html").write_text((here / "allowance.html").read_text().replace("{{STYLE}}", style).replace("{{PRIZE}}", prize))
+top = '<a class="real" href="#real"><b>Real prize: <span id="prize-top">348,847 RAT</span></b>It’s on Solana mainnet. Get the real key and the rules</a>\n' if prize else ""
+(out / "allowance" / "index.html").write_text((here / "allowance.html").read_text().replace("{{STYLE}}", style).replace("{{PRIZE}}", prize).replace("{{TOP}}", top))
 if prize:
     shutil.copy(here / "allowance" / "prize.js", out / "allowance" / "prize.js")
 for file in ["page.js", "rob.js"]:
