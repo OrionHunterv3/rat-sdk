@@ -1,24 +1,27 @@
 // A play wallet that lives in this browser, for Solana's test network: its key, free test SOL, and sending instructions.
 import { to58, from58, to64, from64 } from "../run/chain.js";
 // Two public ways to the test network. When one says to slow down, the other one takes over.
-const WAYS = ["https://api.devnet.solana.com", "https://devnet.rpcpool.com"], STORE = "pocket-signer-key", BUDGET = from58("ComputeBudget111111111111111111111111111111");
+let WAYS = ["https://api.devnet.solana.com", "https://devnet.rpcpool.com"], STORE = "pocket-signer-key", BUDGET = from58("ComputeBudget111111111111111111111111111111");
 export const SYSTEM = new Uint8Array(32), pause = ms => new Promise(r => setTimeout(r, ms)), text = s => new TextEncoder().encode(s);
 export const number = (value, size) => { let n = BigInt(value); return Array.from({ length: size }, () => { const b = Number(n & 255n); n >>= 8n; return b }) };
-export const brief = a => `${a.slice(0, 4)}…${a.slice(-4)}`, see = id => `https://explorer.solana.com/tx/${id}?cluster=devnet`, seen = a => `https://explorer.solana.com/address/${a}?cluster=devnet`;
+export const brief = a => `${a.slice(0, 4)}…${a.slice(-4)}`, see = id => `https://explorer.solana.com/tx/${id}${net.main ? "" : "?cluster=devnet"}`, seen = a => `https://explorer.solana.com/address/${a}${net.main ? "" : "?cluster=devnet"}`;
+/** On mainnet, `net.wallet` is the visitor's own wallet: { me, at, sign }. `net.connect` asks for one. */
+export const net = { main: false, wallet: null, connect: null };
+export function mainnet(ways, connect) { WAYS = ways; net.main = true; net.connect = connect }
 
 let way = 0;
 export const rpc = (method, ...params) => ask(false, method, params);
 /** For reading that can wait. It stays out of the way of `rpc`. */
 export const later = (method, ...params) => ask(true, method, params);
 async function ask(other, method, params) {
-  let a, at = other ? 1 - way : way;
-  const turn = () => { at = 1 - at; if (!other) way = at };
+  let a, at = other ? (way + 1) % WAYS.length : way;
+  const turn = () => { at = (at + 1) % WAYS.length; if (!other) way = at };
   for (let i = 0; ; i++) {
     try {
       const r = await fetch(WAYS[at], { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
       if (!r.ok) throw 0;
       a = await r.json(); if (/blockhash not found/i.test(a.error?.message) && i < 4) { await pause(700); continue } break;
-    } catch { if (i > 6) throw Error("I can’t reach Solana’s test network. Try again in a moment."); turn(); await pause(i % 2 ? 1000 * i : 150) }
+    } catch { if (i > 6) throw Error(`I can’t reach Solana${net.main ? "" : "’s test network"}. Try again in a moment.`); turn(); await pause(i % 2 ? 1000 * i : 150) }
   }
   if (a.error) { const e = Error(a.error.message); e.code = a.error.code; e.data = a.error.data; throw e }
   return a.result;
@@ -29,9 +32,10 @@ export async function account(at) { const { value } = await rpc("getAccountInfo"
 export const balance = async at => (await rpc("getBalance", at, { commitment: "confirmed" })).value;
 
 /** This browser's address, if it has one yet. */
-export function mine() { try { return to58(from64(localStorage.getItem(STORE).split(" ")[1])) } catch { return null } }
+export function mine() { if (net.main) return net.wallet?.at ?? null; try { return to58(from64(localStorage.getItem(STORE).split(" ")[1])) } catch { return null } }
 /** The same key as the pit's, Rat Run's free play and the Game Boy's test one. It's only for test SOL. */
 export async function key() {
+  if (net.main) return net.wallet ?? net.connect();
   const kept = await navigator.locks.request(STORE, async () => {
     if (!localStorage.getItem(STORE)) { const p = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]), raw = async (how, k) => new Uint8Array(await crypto.subtle.exportKey(how, k)); localStorage.setItem(STORE, to64((await raw("pkcs8", p.privateKey)).slice(-32)) + " " + to64(await raw("raw", p.publicKey))) }
     return localStorage.getItem(STORE);
@@ -60,12 +64,15 @@ export { W, R };
 /** Signs and sends instructions, `{ program, accounts: [W(key), R(key)], data }`. This wallet is the only signer. */
 export async function send(k, list, units = 60_000) {
   const { value } = await rpc("getLatestBlockhash", { commitment: "confirmed" }), names = new Map(), add = (a, write) => { const n = to58(a); names.set(n, { a, write: write || names.get(n)?.write }) };
-  list = [{ program: BUDGET, accounts: [], data: [2, ...number(units, 4)] }, ...list];
+  list = [{ program: BUDGET, accounts: [], data: [2, ...number(units, 4)] }, ...net.main ? [{ program: BUDGET, accounts: [], data: [3, ...number(50_000, 8)] }] : [], ...list];
   for (const { program, accounts } of list) { for (const { key, write } of accounts) add(key, write); add(program) }
   names.delete(k.at);
   const rest = [...names.values()].sort((a, b) => !!b.write - !!a.write), keys = [k.me, ...rest.map(r => r.a)], at = new Map(keys.map((a, i) => [to58(a), i]));
   const m = Uint8Array.from([1, 0, rest.filter(r => !r.write).length, keys.length, ...keys.flatMap(a => [...a]), ...from58(value.blockhash), list.length, ...list.flatMap(({ program, accounts, data }) => [at.get(to58(program)), accounts.length, ...accounts.map(({ key }) => at.get(to58(key))), ...size(data.length), ...data])]);
-  const s = new Uint8Array(await crypto.subtle.sign("Ed25519", k.secret, m)), whole = to64(Uint8Array.from([1, ...s, ...m])), id = to58(s);
+  let done;
+  if (k.sign) { done = await k.sign(Uint8Array.from([1, ...new Uint8Array(64), ...m])); if (done.signature) return landed(to58(done.signature), null, value.lastValidBlockHeight); done = done.bytes }
+  else done = Uint8Array.from([1, ...new Uint8Array(await crypto.subtle.sign("Ed25519", k.secret, m)), ...m]);
+  const whole = to64(done), id = to58(done.slice(1, 65));
   try { await rpc("sendTransaction", whole, { encoding: "base64", preflightCommitment: "confirmed" }) } catch (e) { if (e.code === -32002) throw e }
   return landed(id, whole, value.lastValidBlockHeight);
 }

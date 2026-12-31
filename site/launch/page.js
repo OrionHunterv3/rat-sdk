@@ -1,5 +1,5 @@
-import { from58, own, same, to58 } from "../run/chain.js";
-import { R, SYSTEM, W, account, all, brief, code, key, mine, number, poor, see, seen, send, sol, text } from "../play/pocket.js";
+import { from58, from64, own, same, to58 } from "../run/chain.js";
+import { R, SYSTEM, W, account, all, brief, code, key, mainnet, mine, net, number, poor, see, seen, send, sol, text } from "../play/pocket.js";
 import { need, purse, refill } from "../play/purse.js";
 import { confetti } from "./confetti.js";
 import { END, LEAST, SIZE, START_SOL, START_TOKENS, SUPPLY, cap, cost, pays, read, sold, tokensFor } from "./curve.js";
@@ -7,7 +7,7 @@ import { hueOf, rat } from "./rat.js";
 import { trades } from "./trades.js";
 
 if (top !== self) { document.body.textContent = "Open this page by itself."; throw new Error("framed") }
-const $ = id => document.getElementById(id), CONFIG = await (await fetch("config.json")).json(), PROGRAM = from58(CONFIG.devnet), hidden = new Set(CONFIG.hidden), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $ = id => document.getElementById(id), CONFIG = await (await fetch("config.json")).json(), MAIN = CONFIG.network === "mainnet", ID = MAIN ? CONFIG.mainnet : CONFIG.devnet, PROGRAM = from58(ID), hidden = new Set(CONFIG.hidden), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const TOKEN = from58("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"), ASSOCIATED = from58("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"), RENT = 760_000, RAISE = 85_855_414;
 const el = (tag, more = {}, ...inside) => { const { style, ...rest } = more, e = Object.assign(document.createElement(tag), rest); if (style) e.style.cssText = style; e.append(...inside.filter(x => x != null)); return e }, html = t => { const d = document.createElement("template"); d.innerHTML = t; return d.content.firstElementChild };
 const say = (e, words, bad, ...links) => { e.textContent = words; e.classList.toggle("bad", !!bad); for (const [label, href] of links) e.append(" ", el("a", { href, target: "_blank", rel: "noopener", textContent: label })) };
@@ -34,6 +34,8 @@ function card(c) {
   const m = moves(c), p = plate(c.mint); p.append(el("span", { className: `tag l${c.pool ? " pool" : ""}`, textContent: c.pool ? "Pool" : ago(c.made) }), el("span", { className: "tag r", textContent: `${sol(cap(c), 3)} SOL` }), el("span", { className: "quickbuy", textContent: `Buy ${c.ticker}` }));
   return el("a", { className: "coin", href: where(c) }, p, el("div", { className: "in" }, el("div", { className: "name" }, el("b", { textContent: c.name }), el("small", { textContent: c.ticker }), el("em", { className: m < 0 ? "down" : "up", textContent: Math.abs(m) >= .05 ? sign(m) : "" })), spark(c), meter(c), el("div", { className: "ends" }, el("span", { textContent: raised(c) }), el("span", { textContent: `${c.trades} trade${c.trades === 1 ? "" : "s"}` }))));
 }
+/** On mainnet a small worker lists the coins, see launch-board.js. */
+async function onMain() { const r = await fetch("/board"); if (!r.ok) throw Error("I can’t reach Solana. Try again in a moment."); return (await r.json()).map(([at, data]) => ({ at, data: from64(data) })) }
 let drawn = "";
 function board() {
   if (!loaded) return; const me = mine(), want = $("find").value.trim().toLowerCase(), list = coins.filter(c => (by !== "mine" || to58(c.maker) === me) && (!want || c.name.toLowerCase().includes(want) || c.ticker.toLowerCase().includes(want) || to58(c.mint).toLowerCase() === want)).sort(order[by]).slice(0, 80);
@@ -41,7 +43,7 @@ function board() {
   $("coins").replaceChildren(...list.length ? list.map(card) : [el("p", { className: "empty", textContent: want ? "No coin like that." : by === "mine" ? "You haven’t made one yet." : "No coins yet. Yours is the first." })]);
 }
 async function look() {
-  const next = (await all(PROGRAM, SIZE)).map(read).filter(c => c && !hidden.has(to58(c.mint)) && decent(c.name, c.ticker));
+  const next = (await (MAIN ? onMain() : all(PROGRAM, SIZE))).map(read).filter(c => c && !hidden.has(to58(c.mint)) && decent(c.name, c.ticker));
   if (loaded) for (const c of next) { const was = coins.find(o => o.at === c.at); if (!was) toast(c, `${c.name} just launched`); else if (c.trades > was.trades) { const up = c.sol - was.sol, n = up < 0n ? -up : up; if (c.pool === was.pool) toast(c, `Someone ${up > 0n ? "bought" : "sold"} ${sol(n)} SOL of ${c.ticker}`); else toast(c, `${c.name} sold out. It’s a pool now`) } }
   coins = next; loaded = true; board();
 }
@@ -64,7 +66,7 @@ function chart(c) {
 /** Builds the page of one coin once. `paint` then only changes what moved. */
 function build(c) {
   const mint = to58(c.mint), maker = to58(c.maker), me = mine(), chip = (label, more) => el(more.href ? "a" : "button", { className: "b", textContent: label, ...more.href ? { target: "_blank", rel: "noopener" } : { type: "button" }, ...more });
-  const post = `https://x.com/intent/post?text=${encodeURIComponent(`${c.name}, a play coin on solana devnet with its own rat`)}&url=${encodeURIComponent(`https://launch.ratsdk.fun/${where(c)}`)}`;
+  const post = `https://x.com/intent/post?text=${encodeURIComponent(`${c.name}, ${MAIN ? "a coin" : "a play coin"} on solana${MAIN ? "" : " devnet"} with its own rat`)}&url=${encodeURIComponent(`https://launch.ratsdk.fun/${where(c)}`)}`;
   const v = { at: c.at, value: el("strong"), kv: el("div", { className: "kv" }), pct: el("div", { className: "serif pct" }), then: el("p", { style: "margin:2px 0 14px;font-size:14px" }), bar: el("div"), rows: el("tbody"), last: "", form: trader(), fees: el("div") };
   const range = el("div", { className: "seg" }, el("button", { type: "button", textContent: "Last 10" }), el("button", { type: "button", textContent: "All" })); picks(range, b => { few = b === range.children[0]; chart(open) }); range.children[few ? 0 : 1].setAttribute("aria-pressed", true);
   const list = el("table", { className: "trades" }, el("thead", {}, el("tr", {}, ...["When", "Who", "", "SOL", c.ticker].map(t => el("th", { textContent: t })))), v.rows);
@@ -88,7 +90,7 @@ let listing = false, listed = -1;
 async function list(c) {
   if (listing || listed === c.trades) return; listing = true; const v = view, before = new Set([...v.rows.children].map(r => r.dataset.id)), first = !before.size || before.has(undefined);
   try {
-    await trades(c.at, CONFIG.devnet, (l, whole) => {
+    await trades(c.at, ID, (l, whole) => {
       if (view !== v) return; if (!l.length) { if (whole) v.rows.replaceChildren(el("tr", {}, el("td", { colSpan: 5, textContent: "No trades yet. Be the first.", style: "text-align:left" }))); return }
       const me = mine(); v.rows.replaceChildren(...l.map(t => { const r = el("tr", { className: !first && !before.has(t.id) ? "fresh" : "" }, el("td", { textContent: ago(t.time) }), el("td", {}, el("a", { href: see(t.id), target: "_blank", rel: "noopener", title: "See it on Solana", textContent: t.who === me ? "you" : brief(t.who) })), el("td", { className: t.buy ? "up" : "down", textContent: t.buy ? "Buy" : "Sell", style: "font-weight:700" }), el("td", { textContent: sol(t.sol, 5) }), el("td", { textContent: many(t.tokens) })); r.dataset.id = t.id; return r }));
     }, () => view === v); listed = c.trades;
@@ -173,6 +175,20 @@ $("form").onsubmit = async e => {
     await send(k, list, 180_000); confetti(go); $("form").reset(); $("make").close(); location.hash = `coin=${to58(m)}`; look().catch(() => {});
   } catch (e) { say(out, why(e), true); console.warn(e) } finally { go.disabled = $("shuffle").disabled = false; go.classList.remove("work"); refill() }
 };
+
+// ---- on mainnet, with the visitor's own wallet ----
+if (MAIN) {
+  const w = await import("./wallet.js"), box = $("pick"), list = $("wallets"); let wait = null;
+  const take = got => { net.wallet = got && { me: Uint8Array.from(got.account.publicKey), at: got.account.address, sign: tx => w.sign(got, tx) }; $("pill").lastChild.textContent = got ? " SOL" : ""; refill(); if (open) { bag = 0n; fresh().catch(() => {}) } board() };
+  const use = async (one, quiet) => { const got = await w.connect(one, quiet, take); localStorage.setItem("launch-wallet", one.name); take(got); return net.wallet };
+  mainnet(CONFIG.ways, () => new Promise((yes, no) => {
+    wait?.(Error("No wallet picked.")); wait = no; const found = w.wallets(); say($("pick-say"), found.length ? "" : "I can’t find a wallet in this browser. Install one and reload.");
+    list.replaceChildren(...found.map(one => el("button", { type: "button", className: "b", onclick: () => use(one).then(k => { wait = null; box.close(); yes(k) }, e => { console.warn(e); say($("pick-say"), "It didn’t connect. Try again.", true) }) }, /^data:image\//.test(one.icon) ? el("img", { src: one.icon, alt: "", width: 24, height: 24 }) : null, one.app ? "Use my wallet app" : one.name)));
+    $("make").close(); box.showModal(); box.onclose = () => { wait?.(Error("No wallet picked.")); wait = null };
+  }));
+  $("where").textContent = "Real SOL. Experimental and not audited, so only use what you can lose";
+  const name = localStorage.getItem("launch-wallet"); if (name) (async () => { for (let i = 0; i < 10; i++) { const one = w.wallets().find(x => x.name === name); if (one) return use(one, true).catch(() => {}); await new Promise(r => setTimeout(r, 100)) } })();
+}
 
 refill();
 await Promise.allSettled([look().catch(e => { $("coins").replaceChildren(el("p", { className: "empty", textContent: e.message })) }), location.hash && route()]);

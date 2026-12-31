@@ -1,1 +1,9 @@
-{ "devnet": "7A6XLypXckchCCnKv22c6niaW4HhKfPycGQj3659vWSL", "hidden": [] }
+{
+  "network": "devnet",
+  "devnet": "7A6XLypXckchCCnKv22c6niaW4HhKfPycGQj3659vWSL",
+  "mainnet": "",
+  "ways": [
+    "https://solana-rpc.publicnode.com"
+  ],
+  "hidden": []
+}

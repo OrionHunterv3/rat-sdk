@@ -285,6 +285,8 @@ shutil.copytree(out / "play", own / "play")
 (own / "run" / "lib").mkdir(parents=True)
 shutil.copy(here / "run" / "chain.js", own / "run" / "chain.js")
 shutil.copy(here / "run" / "lib" / "figtree.woff2", own / "run" / "lib" / "figtree.woff2")
+for lib in ("app.js", "mobile.js"):  # the wallets, for mainnet
+    shutil.copy(here / "run" / "lib" / lib, own / "run" / "lib" / lib)
 shutil.copy(here / "theme.js", own / "theme.js")
 shutil.copy(here.parent / "assets" / "logo.svg", own / "logo.svg")
 for file in [own / "index.html", *own.glob("*.js")]:  # these moved up a folder
