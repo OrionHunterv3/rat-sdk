@@ -162,6 +162,11 @@ assert n == 2
 for file in ("build.rs", "solana.rs"):
     shutil.copy(start / file, out / "port" / f"{file}.txt")
 
+# How hopSOL was moved, and the command that checked it.
+(out / "twin").mkdir()
+(out / "twin" / "index.html").write_text((here / "twin.html").read_text().replace("{{STYLE}}", style))
+shutil.copy(here / "twin-card.png", out / "twin" / "card.png")
+
 # The race: the same vaults, one for each language or library.
 RACERS = {  # name in the results: what the lane says
     "rat-sdk": ("Rattle", "rat-sdk, ours"),

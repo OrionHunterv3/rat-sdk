@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The same Solana program, written three times</title>
+<meta name="description" content="hopSOL in Anchor, Pinocchio and rat-sdk: what each one cost, and how we checked that the rewrite changed nothing.">
+<meta property="og:title" content="We wrote the same Solana program three times">
+<meta property="og:description" content="What each version cost, and one command to check that a rewrite changed nothing.">
+<meta property="og:url" content="https://ratsdk.fun/twin/">
+<meta property="og:image" content="https://ratsdk.fun/twin/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#0b0d11">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
+{{STYLE}}
+<style>
+main { padding-top: 72px }
+h1 { max-width: 760px; margin: 0; color: var(--strong); font-size: clamp(34px, 5.6vw, 60px); line-height: 1.06; letter-spacing: -.035em; font-weight: 600; text-wrap: balance }
+h1 em { color: var(--red); font-style: normal }
+.lead { margin: 20px 0 32px; font-size: 19px }
+h2 { margin: 56px 0 12px; color: var(--strong); font-size: 27px; line-height: 1.2; letter-spacing: -.025em; font-weight: 600 }
+td:first-child { padding-left: 0; text-align: left }
+.bars { display: grid; gap: 12px; margin: 20px 0 32px }
+.bars div { display: grid; grid-template-columns: 84px minmax(0, 1fr) 72px; gap: 14px; align-items: center }
+.bars i { display: block; width: var(--w); height: 22px; border-radius: 0 4px 4px 0; background: var(--dot) }
+.bars .us i { background: var(--red) }
+.bars b { color: var(--strong); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums }
+.score { display: flex; flex-wrap: wrap; gap: 20px 44px; margin: 28px 0 }
+.score b { display: block; color: var(--strong); font-size: 46px; line-height: 1; letter-spacing: -.04em; font-weight: 600; font-variant-numeric: tabular-nums }
+.score span { display: block; margin-top: 7px; color: var(--soft); font-size: 14px }
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="../race/">race</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<h1>We wrote the same Solana program <em>three times.</em></h1>
+<p class="lead"><a href="https://hopsol.app">hopSOL</a> holds your staked SOL and moves it when another pool clearly pays more. We wrote it in Anchor, then in Pinocchio, then in rat-sdk. The last one is live on mainnet.</p>
+
+<h2>What each one cost</h2>
+<p>Size, in bytes:</p>
+<div class="bars"><div class=""><span>Anchor</span><i style="--w:100.00%"></i><b>455,920</b></div><div class=""><span>Pinocchio</span><i style="--w:9.66%"></i><b>44,064</b></div><div class="us"><span>rat-sdk</span><i style="--w:8.63%"></i><b>39,360</b></div></div>
+<div class="wide"><table><thead><tr><th></th><th>Anchor</th><th>Pinocchio</th><th>rat-sdk</th></tr></thead><tbody>
+<tr><td>SOL to deploy</td><td>1.17</td><td>0.114</td><td><b>0.102</b></td></tr>
+<tr><td>Deposit</td><td>24,728</td><td><b>5,653</b></td><td>5,682</td></tr>
+<tr><td>Hop</td><td>39,001</td><td>22,164</td><td><b>21,237</b></td></tr>
+<tr><td>Withdraw</td><td>21,895</td><td><b>4,889</b></td><td>4,942</td></tr>
+</tbody></table></div>
+<p>The last three rows are compute units, which is what Solana counts instead of time. rat-sdk isn’t faster than Pinocchio. It’s a tie, in a slightly smaller file, and hopSOL’s own code has no <code>unsafe</code> in it.</p>
+<p>Leaving Anchor saved the most, and Pinocchio gets you that too. We went one step further because in Rattle a program’s rules can be proven. hopSOL’s aren’t yet. <a href="https://github.com/fwmu/rat-sdk#what-is-proven">These are</a>.</p>
+
+<h2>Did the rewrite change anything?</h2>
+<p>Passing the same tests isn’t enough. A test only notices what it looks at. So we ran the old and the new program side by side, sent both every transaction from our tests, and compared every account that it named.</p>
+<div class="score"><div><b>9,418</b><span>transactions</span></div><div><b>7,419</b><span>refused by both</span></div><div><b>0</b><span>accounts left different</span></div></div>
+<p>It did find something. In 3,028 of the refusals the error code had changed. Every one was still refused, but an app that reads those codes would notice. The tests had passed all along.</p>
+
+<h2>Now it’s one command</h2>
+<pre><code>npx rat-sdk twin old.so new.so</code></pre>
+<p>It runs the tests you already have, with nothing changed in them. To try it, we took the owner check out of a small vault:</p>
+<pre><code>Different. transaction 6: only the new program accepts it.
+The other one says error 11.</code></pre>
+<p>Error 11 means “not the owner”. That was a thief getting paid.</p>
+<p>It works with two builds of any Solana program, whatever they’re written in, if the tests are in JavaScript or TypeScript and use <a href="https://github.com/LiteSVM/litesvm">LiteSVM</a>.</p>
+
+<h2>What it doesn’t do</h2>
+<p>It compares what your tests send, and nothing else. If no test tries the thief, it won’t find the thief. It isn’t a proof.</p>
+
+<h2>Moving your own</h2>
+<ol>
+<li>Paste your Anchor program at <a href="../port/">ratsdk.fun/port</a>. It writes the accounts, the tags and the checks.</li>
+<li>Write what each instruction does.</li>
+<li>Run <code>twin</code> with the old build and the new one.</li>
+</ol>
+<p>If it says something odd, <a href="https://github.com/fwmu/rat-sdk/issues">tell us</a>. rat-sdk is experimental and unaudited.</p>
+</main>
+<script src="../theme.js"></script>
+</body>
+</html>
