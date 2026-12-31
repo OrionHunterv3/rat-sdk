@@ -109,14 +109,15 @@ impl Deal {
     fn take_metas(&self) -> Vec<AccountMeta> {
         vec![s(&self.taker), w(self.maker.pubkey()), w(self.offer), w(self.vault), w(self.taker_a), w(self.taker_b), w(self.maker_b), r(TOKEN)]
     }
-    fn take(&self, e: &mut Env, most: u64, least: u64) -> Out { e.send(self.take_metas(), take(most, least), &[&self.taker]) }
+    fn take(&self, e: &mut Env, most: u64, least: u64) -> Out { e.send(self.take_metas(), self.taking(most, least), &[&self.taker]) }
+    fn taking(&self, most: u64, least: u64) -> Vec<u8> { take(most, least, self.b, self.a) }
     fn cancel(&self, e: &mut Env) -> Out {
         e.send(vec![s(&self.maker), w(self.offer), w(self.vault), w(self.maker_a), r(TOKEN)], vec![2], &[&self.maker])
     }
     /// The two people's coins, and what the vault holds.
     fn all(&self, e: &Env) -> [u64; 5] { [self.maker_a, self.maker_b, self.taker_a, self.taker_b, self.vault].map(|k| e.held(k)) }
 }
-fn take(most: u64, least: u64) -> Vec<u8> { [&[1][..], &most.to_le_bytes(), &least.to_le_bytes()].concat() }
+fn take(most: u64, least: u64, pays: Pubkey, gets: Pubkey) -> Vec<u8> { [&[1][..], &most.to_le_bytes(), &least.to_le_bytes(), pays.as_ref(), gets.as_ref()].concat() }
 
 pub fn run(escrow: &str, probe: &str) {
     let mut e = Env::new(escrow);
@@ -187,14 +188,14 @@ pub fn run(escrow: &str, probe: &str) {
     ] {
         let mut m = d.take_metas();
         m[at] = w(to);
-        refused(what, e.send(m, take(100, 300), &[&d.taker]), custom(code));
+        refused(what, e.send(m, d.taking(100, 300), &[&d.taker]), custom(code));
     }
     let mut m = d.take_metas();
     m[0] = w(d.taker.pubkey());
-    refused("pay with someone else's tokens", e.send(m, take(100, 300), &[]), custom(10));
+    refused("pay with someone else's tokens", e.send(m, d.taking(100, 300), &[]), custom(10));
     let mut m = d.take_metas();
     m[0] = s(&thief);
-    refused("pay with tokens that aren't the signer's", some(e.send(m, take(100, 300), &[&thief])), custom(0));
+    refused("pay with tokens that aren't the signer's", some(e.send(m, d.taking(100, 300), &[&thief])), custom(0));
     let cancel = |by: AccountMeta| vec![by, w(d.offer), w(d.vault), w(d.maker_a), r(TOKEN)];
     refused("a thief cancels", e.send(cancel(s(&thief)), vec![2], &[&thief]), custom(11));
     refused("cancel without the maker's signature", e.send(cancel(w(d.maker.pubkey())), vec![2], &[]), custom(10));
@@ -209,6 +210,21 @@ pub fn run(escrow: &str, probe: &str) {
     d.take(&mut e, 100, 300).unwrap();
     assert_eq!(d.all(&e), [100, 350, 907, 650, 0]);
     assert!(gone(&e, &d));
+    // The maker cancels, and makes an offer at the same address with the same numbers but another coin.
+    let c = e.mint();
+    let (maker_c, taker_c) = (e.tokens(c, d.maker.pubkey(), 0), e.tokens(c, d.taker.pubkey(), 100));
+    let mut other = d.data(50, 100, NOW + 60);
+    other[27..59].copy_from_slice(c.as_ref());
+    e.send(d.make_metas(), other, &[&d.maker]).unwrap();
+    let mut m = d.take_metas();
+    m[5] = w(taker_c);
+    m[6] = w(maker_c);
+    n += 2;
+    assert_eq!(e.send(m.clone(), take(100, 50, d.b, d.a), &[&d.taker]), custom(11), "it took a coin that the taker never agreed to pay");
+    assert_eq!(e.send(m.clone(), take(100, 50, c, d.b), &[&d.taker]), custom(11), "it gave a coin that the taker never agreed to get");
+    println!("  x swap the coin they pay, and the coin they get, before they take it: refused");
+    e.send(m, take(100, 50, c, d.a), &[&d.taker]).unwrap();
+    assert_eq!([e.held(maker_c), e.held(taker_c)], [100, 0]);
     println!("  {n} attacks refused, and tokens sent to the vault don't lock it");
     parts(probe);
     both_programs(probe);

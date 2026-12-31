@@ -32,11 +32,11 @@ for f in rat pinocchio anchor; do (cd launchpad/$f && cargo build-sbf --arch v3 
 
 ## Try it on devnet
 
-The [escrow](../escrow) is deployed on devnet at [`CcQK2zRd2dBwaFs1F4ZAxXRQspDxaY14mRZ623munxsj`](https://explorer.solana.com/address/CcQK2zRd2dBwaFs1F4ZAxXRQspDxaY14mRZ623munxsj?cluster=devnet). With [free devnet SOL](https://faucet.solana.com) in a keypair of its own, you can run a swap on it:
+The [escrow](../escrow) is deployed on devnet at [`CfY7ZCyQZnUZFgDoo9xbqFzdySXU9gvbG1f8ZRSBYCCn`](https://explorer.solana.com/address/CfY7ZCyQZnUZFgDoo9xbqFzdySXU9gvbG1f8ZRSBYCCn?cluster=devnet). With [free devnet SOL](https://faucet.solana.com) in a keypair of its own, you can run a swap on it:
 
 ```sh
 cd bench/client && npm ci
-npm run swap -- CcQK2zRd2dBwaFs1F4ZAxXRQspDxaY14mRZ623munxsj my-devnet-key.json
+npm run swap -- CfY7ZCyQZnUZFgDoo9xbqFzdySXU9gvbG1f8ZRSBYCCn my-devnet-key.json
 ```
 
 It makes two coins, offers one for the other, and takes the offer. It refuses to run on mainnet, since the escrow is unaudited.

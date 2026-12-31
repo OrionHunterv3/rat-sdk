@@ -69,8 +69,10 @@ tokens(takerA, mintA.address, taker.address, 0n), tokens(takerB, mintB.address, 
 test("makes, reads and takes an offer", async () => {
   const { at, vault } = await offer(new Uint8Array(8).fill(1));
   const accounts = { taker, maker: maker.address, offer: at, vault, takerGets: takerA, takerPays: takerB, makerGets: makerB, token };
-  assert.equal(await send(taker, take(program.address, accounts, { most: 24n, least: 40n })), 14, "too expensive");
-  assert.equal(await send(taker, take(program.address, accounts, { most: 25n, least: 40n })), 0);
+  const coins = { pays: mintB.address, gets: mintA.address };
+  assert.equal(await send(taker, take(program.address, accounts, { pays: mintB.address, gets: mintB.address, most: 25n, least: 40n })), 11, "another coin");
+  assert.equal(await send(taker, take(program.address, accounts, { ...coins, most: 24n, least: 40n })), 14, "too expensive");
+  assert.equal(await send(taker, take(program.address, accounts, { ...coins, most: 25n, least: 40n })), 0);
   assert.deepEqual([makerA, makerB, takerA, takerB].map(amount), [60n, 25n, 40n, 75n]);
   assert(!alive(at) && !alive(vault));
 });
@@ -105,14 +107,14 @@ test("refuses accounts that don't hold an offer", () => {
 test("refuses comments that differ from the code", () => {
   const source = readFileSync("../../escrow/src/lib.rt", "utf8");
   const edits = [
-    ["/// data: [most: u64, least: u64]", "/// data: [most: u64]", /take: the data differs/],
+    ["/// data: [most: u64, least: u64, pays: Address, gets: Address]", "/// data: [most: u64]", /take: the data differs/],
     ["give: u64, price: u64", "give: u64, price: i64", /make: the data differs/],
     ["id: [u8; 8], give", "id: [u8; 9], give", /make: the data differs/],
     ["tokens: mut, mint, token, system]", "tokens: mut, mint, token]", /make: it takes 7 accounts, but the comment lists 6/],
     ["taker_gets: mut, taker_pays: mut", "taker_pays: mut, taker_gets: mut", /take: the accounts differ/],
     ["/// accounts: [taker: signer mut", "/// accounts: [taker: mut signer nut", /can't read the account/],
     ["/// data: []\n", "", /cancel: it needs a line above it like `\/\/\/ data/],
-    ["args.u64()?, args.u64()?);\n    args.end()?;", "args.u64()?, args.u64()?);", /take: it must finish with/],
+    ["*args.address()?, *args.address()?);\n    args.end()?;", "*args.address()?, *args.address()?);", /take: it must finish with/],
     ["price: U64,", "price: Other,", /Offer.price: can't read the type `Other`/],
     ["    2 => cancel,", "    2 => cancel_all,", /cancel_all: there must be one/],
   ];

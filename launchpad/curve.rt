@@ -12,6 +12,8 @@ pub const START_TOKENS: u64 = 1_073_000_000_000_000;
 /// Trading stops for good when `tokens` gets down to this, after 793.1 million have sold.
 pub const END_TOKENS: u64 = 279_900_000_000_000;
 /// Where the fees go. It's only for tests: nobody has a key for it.
+/// Yours has to hold some SOL before the first trade: Solana refuses a payment that would leave an
+/// account with less than the minimum, which is 0.0003296 SOL now, and a small trade's fee is less.
 pub const FEES: [u8; 32] = [7; 32];
 
 pub const BAD_DATA: u64 = 10;

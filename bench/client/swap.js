@@ -69,7 +69,7 @@ await send("make: 40 of A for 25 of B", maker, [make(program,
 const deal = readOffer(program, await fetchEncodedAccount(rpc, offer, { commitment: "confirmed" }));
 await send("take", taker, [take(program,
   { taker, maker: maker.address, offer, vault, takerGets: takerA, takerPays: takerB, makerGets: makerB, token },
-  { most: deal.price, least: 40n })]);
+  { most: deal.price, least: 40n, pays: coinB.address, gets: coinA.address })]);
 
 const now = await Promise.all([makerA, makerB, takerA, takerB].map(held));
 if (now.join() !== "60,25,40,75") throw new Error(`The balances are wrong: ${now}`);

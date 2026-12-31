@@ -165,7 +165,7 @@ Version 0.4.0 isn't on crates.io yet. It adds [any number of accounts, lists in 
 | Program | What it is |
 |---|---|
 | [`vault-rat`](vault-rat) | The SOL vault, 1,872 bytes. It's [on devnet with a $500 bounty](https://ratsdk.fun/bounty/): the first to get any SOL out by 28 February 2027 wins. |
-| [`escrow`](escrow/src/lib.rt) | Two people swap coins without trusting each other, with a time limit. It [refuses 26 attacks](bench/src/escrow.rs). |
+| [`escrow`](escrow/src/lib.rt) | Two people swap coins without trusting each other, with a time limit. It [refuses 28 attacks](bench/src/escrow.rs). |
 | [`staking`](staking/src/lib.rt) | Locks SOL for a time and pays a reward coin for it, in 160 lines. It [refuses 13 attacks](bench/src/staking.rs). |
 | [`launchpad`](launchpad) | A bonding curve, like pump.fun. A buy takes 3,568 CU, and 9,521 in Anchor. |
 | [`amm`](amm) | A pool that swaps two coins |

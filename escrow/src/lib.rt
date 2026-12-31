@@ -57,12 +57,13 @@ fn make(input: Input<7>) -> Result<(), u64> {
 }
 
 /// Pays the price, if it's `most` or less, and gets all that the vault holds, if it's `least` or more.
+/// The taker also says which coins: the maker can cancel and make another offer at the same address.
 /// accounts: [taker: signer mut, maker: mut, offer: mut, vault: mut, taker_gets: mut, taker_pays: mut, maker_gets: mut, token]
-/// data: [most: u64, least: u64]
+/// data: [most: u64, least: u64, pays: Address, gets: Address]
 fn take(input: Input<8>) -> Result<(), u64> {
     let [mut taker, mut maker, offer, mut vault, mut taker_gets, mut taker_pays, mut maker_gets, _token] = input.accounts;
     let mut args = Args::new(input.data);
-    let (most, least) = (args.u64()?, args.u64()?);
+    let (most, least, pays, gets) = (args.u64()?, args.u64()?, *args.address()?, *args.address()?);
     args.end()?;
     if !taker.is_signer() { return Err(refuse(NOT_SIGNED)); }
 
@@ -70,7 +71,9 @@ fn take(input: Input<8>) -> Result<(), u64> {
     yes(are_right(maker.key(), &deal.maker, vault.key(), &deal.vault))?;
     let paid = token::holding(&maker_gets)?;
     yes(are_right(paid.authority, &deal.maker, paid.mint, &deal.mint))?;
-    yes(may_take(sysvar::clock().time, deal.until.get(), deal.price.get(), most, token::holding(&vault)?.amount, least))?;
+    let held = token::holding(&vault)?;
+    yes(are_right(&deal.mint, &pays, held.mint, &gets))?;
+    yes(may_take(sysvar::clock().time, deal.until.get(), deal.price.get(), most, held.amount, least))?;
 
     token::transfer(&mut taker_pays, &mut maker_gets, &mut taker, deal.price.get(), &[])?;
     finish(deal, offer, &mut vault, &mut taker_gets, &mut maker)
