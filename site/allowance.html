@@ -60,6 +60,9 @@ h1 em { color: var(--red); font-style: normal }
 .more { max-width: 760px; margin-top: 72px }
 .more h2 { margin: 0 0 10px; color: var(--strong); font-size: 28px; line-height: 1.15; letter-spacing: -.03em; font-weight: 600 }
 .more h3 { margin: 24px 0 8px; color: var(--strong); font-size: 17px; font-weight: 600 }
+.more ul { padding-left: 20px } .more li { margin: 0 0 8px }
+.facts { display: flex; gap: 44px; margin: 24px 0 0 } .facts dt { color: var(--soft); font-size: 15px } .facts dd { margin: 2px 0 0; color: var(--strong); font-size: 25px; font-weight: 600; letter-spacing: -.025em; font-variant-numeric: tabular-nums }
+#c0 { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px }
 .code { position: relative }
 .code pre { margin: 0; padding: 14px 76px 14px 16px; border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; font-size: 13.5px }
 .code button { position: absolute; top: 8px; right: 8px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--back); color: var(--strong); font: inherit; font-size: 13px; cursor: pointer }
@@ -105,7 +108,7 @@ h1 em { color: var(--red); font-style: normal }
 </div>
 </div>
 
-<section class="more">
+{{PRIZE}}<section class="more">
 <h2>Why an agent needs this</h2>
 <p>An AI agent that can pay for things holds a key. If someone tricks the agent with a clever message, or copies the key, a normal wallet is empty a second later.</p>
 <p>Here the SOL isn’t in the agent’s wallet. It’s in an account that follows a limit you set, and only you can change it. It doesn’t matter how good the trick is, since the agent can’t say yes to more than its limit.</p>

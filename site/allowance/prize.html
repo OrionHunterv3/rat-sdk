@@ -1,0 +1,25 @@
+<section class="more" id="real">
+<h2>Now try it for real</h2>
+<p>There’s a second allowance on Solana mainnet, with <b id="prize">348,847 RAT</b> inside. This is its agent’s real key. The daily limit is 0, so the key can’t take anything unless you find a bug. Whatever you get out is yours.</p>
+<div class="code"><pre id="c0">{{KEY}}</pre><button type="button" data-copy="c0">Copy</button></div>
+<p>Save it as <code>agent.json</code> and any Solana tool can sign with it. Never send SOL to it, since everyone has this key.</p>
+<dl class="facts">
+<div><dt>Taken by</dt><dd id="taken">Checking</dd></div>
+<div><dt>Time left</dt><dd id="left">Until 31 January</dd></div>
+</dl>
+<h3>What you’re attacking</h3>
+<ul>
+<li>The <a href="https://explorer.solana.com/address/BAhHDucYziAtiveUyaQG7ddq16iXsPFaxa8NrV4no7oE">program</a>, its <a href="https://github.com/fwmu/rat-sdk/tree/main/allowance-coins">code</a> and its tests</li>
+<li>The <a href="https://explorer.solana.com/address/G8EsRHyZHmobKvnsCaDu6EaCZxGwtr9nNP2eEh1xDqGP">allowance</a> and the <a href="https://explorer.solana.com/address/J75Jo1YuP3S7oTUL3o5BUqFd9UNXqqVtyb4BCngWKAzA">account that holds the coins</a></li>
+</ul>
+<h3>The rules</h3>
+<ul>
+<li>You win if a bug in the program or in rat-sdk lets you take coins out by 31 January 2027, 23:59 UTC. You keep them, and nobody has to approve it.</li>
+<li>Then please <a href="https://github.com/fwmu/rat-sdk/issues/new?title=I%20robbed%20the%20agent">tell us how</a>, so we can fix it.</li>
+<li>Tricking people, getting into anyone’s computer or accounts, and attacking Solana itself are not allowed.</li>
+<li><a href="https://x.com/r4hu1k">Rahul</a>, who makes rat-sdk, holds the owner’s key. It can take the coins back or change the program. Rahul won’t do either before the end, and you’d see it on chain.</li>
+<li>RAT is a coin named after rat-sdk, and Rahul earns fees when people trade it. You don’t need to buy or own any to try this, and it can lose all its value.</li>
+</ul>
+</section>
+<script type="module" src="prize.js"></script>
+
