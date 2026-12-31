@@ -195,7 +195,7 @@ shutil.copy(here / "learn-card.png", out / "learn" / "card.png")
 # The same guide for someone's coding agent, with what the library really has.
 def signatures():
     wanted = {"input": "Account", "args": "Args", "state": "Account", "system": "system", "sysvar": "sysvar", "pda": "pda", "token": "token", "log": "log"}
-    newer = {"start", "u16"}  # not in the version on crates.io yet
+    newer = {"start", "u16", "rest"}  # not in the version on crates.io yet
     for file, prefix in wanted.items():
         text = (here.parent / "sdk/src" / f"{file}.rt").read_text()
         text = text.split("impl Account {", 1)[1] if prefix == "Account" else text
