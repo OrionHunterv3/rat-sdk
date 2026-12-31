@@ -18,6 +18,12 @@ For programs that use many accounts, such as ones that swap through Jupiter. [ho
 - The launchpad says that its fee account needs SOL before the first small trade, and a test shows it. Found by [esp-qa](https://github.com/fwmu/rat-sdk/issues/19).
 - The check of the vault's bytes against Solana uses today's rent, and tries balances on both sides of the minimum. Found by [awfyfatahillah12](https://github.com/fwmu/rat-sdk/issues/18).
 
+## A launchpad and a lottery, 31 December 2026
+
+- [Launch](https://ratsdk.fun/launch/): make a play coin on devnet, buy it and sell it. The curve becomes a pool that nobody can empty. [The program](starter/launchpad)'s price rules are proven, and its tests make 3,000 random trades.
+- [The lottery](https://ratsdk.fun/lottery/): it runs by itself on devnet, and anyone can start their own. [The program](starter/lottery)'s rules are proven, and its tests play 1,300 rounds.
+- With the next version of the npm package, `npx rat-sdk new NAME --launchpad` and `--lottery` make you a project of your own.
+
 ## The pit, 31 December 2026
 
 - [The pit](https://ratsdk.fun/pit/): build a snake from blocks, or write it in JavaScript, TypeScript, Python, Rust, Rattle or assembly, and a program on devnet runs it against the champion. The house snake's assembly comes from Lean, with a proof that it takes a free way whenever there is one.

@@ -1,0 +1,22 @@
+<style>
+@font-face { font-family: Figtree; src: url(../run/lib/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap }
+:root { --main: #d5330d; --good: #0b8f62; --bad: #c9402a } :root:not([data-theme=light]) { --main: #ef5a36; --good: #2dbd8b; --bad: #f0664f }
+body { font-family: Figtree, system-ui, sans-serif } nav, main { max-width: 1180px } main { padding-top: 40px }
+h1 { margin: 0; color: var(--strong); font-size: clamp(36px, 5vw, 62px); line-height: 1.02; letter-spacing: -.04em; font-weight: 700; text-wrap: balance }
+.lead { max-width: 560px; margin: 16px 0 22px; font-size: 18px; text-wrap: pretty }
+h2 { margin: 72px 0 12px; color: var(--strong); font-size: clamp(25px, 3vw, 34px); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; text-wrap: balance }
+.play { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 4px 12px; border-radius: 99px; background: color-mix(in srgb, var(--good) 12%, var(--back)); color: var(--good); font-size: 14px; font-weight: 600 } .play i { width: 8px; height: 8px; border-radius: 50%; background: currentColor }
+.card2 { border: 1px solid var(--line); border-radius: 20px; background: var(--back); box-shadow: 0 14px 44px #0000000d }
+.b { padding: 10px 17px; border: 1px solid var(--line); border-radius: 12px; background: var(--back); color: var(--strong); font-size: 15px; font-weight: 600; transition: border-color .15s, background .15s, transform .1s } .b:hover { border-color: var(--soft) } .b:active { transform: scale(.98) } .b[disabled] { opacity: .55; cursor: default }
+.b.go { border-color: var(--main); background: var(--main); color: #fff } .b.go:hover { background: color-mix(in srgb, var(--main) 86%, #000) } :root:not([data-theme=light]) .b.go { background: #d5330d; border-color: #d5330d } .b.wide2 { width: 100%; padding: 12px; font-size: 16px } .b.s { padding: 6px 13px; border-radius: 10px; font-size: 14px } .b[aria-pressed=true] { border-color: var(--strong); background: var(--strong); color: var(--back) }
+.card2 label { display: block; color: var(--soft); font-size: 13px; font-weight: 600 } .card2 input:not([type=checkbox]), .card2 select { display: block; width: 100%; margin-top: 5px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--back); color: var(--strong); font-size: 16px; font-weight: 550 } .card2 input::placeholder { color: var(--soft); opacity: .6 } .card2 input:focus { outline: 2px solid color-mix(in srgb, var(--main) 45%, transparent); outline-offset: 0 }
+.card2 label.tick { display: flex; align-items: center; gap: 9px; margin: 14px 0; color: var(--text); font-size: 14px; font-weight: 500 } .tick input { width: 18px; height: 18px; margin: 0; accent-color: var(--main) }
+.say { min-height: 22px; margin: 12px 0 0; font-size: 14px; line-height: 1.55 } .say.bad { color: var(--red) }
+.purse { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 40px; font-size: 14px } .purse strong { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums } .purse button.a { padding: 0; border: 0; background: none; color: var(--soft); font-size: 14px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px }
+.quick { display: flex; gap: 6px; margin-top: 9px } .quick .b { flex: 1; padding: 7px 4px; font-size: 14px }
+.facts3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 72px } .facts3 h3 { margin: 0 0 6px; color: var(--strong); font-size: 18px; font-weight: 650; letter-spacing: -.01em } .facts3 p { margin: 0 }
+.seg2 { display: flex; gap: 6px }
+[hidden] { display: none !important }
+@media (max-width: 980px) { .facts3 { grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 56px } }
+@media (max-width: 560px) { nav, main { padding-left: 16px; padding-right: 16px } main { padding-top: 26px } }
+</style>

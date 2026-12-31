@@ -271,9 +271,17 @@ for file in ["page.js", "scene.js", "model.js", "compile.js", "config.json"]:
     shutil.copy(here / "pit" / file, out / "pit" / file)
 shutil.copy(here / "pit-card.png", out / "pit" / "card.png")
 
+# The launchpad and the lottery, with play money
+shutil.copytree(here / "play", out / "play", ignore=shutil.ignore_patterns("*.html"))
+for page_name, bytes_ in {"launch": 15840, "lottery": 8544}.items():  # what is on devnet
+    shutil.copytree(here / page_name, out / page_name)
+    (out / page_name / "index.html").write_text((here / f"{page_name}.html").read_text().replace("{{STYLE}}", style).replace("{{PLAY}}", (here / "play" / "style.html").read_text()).replace("{{BYTES}}", f"{bytes_:,}"))
+
 # Everything in one place, with the numbers of the day in status.json
 status, facts = (here / "status.html").read_text(), json.loads((here / "status.json").read_text())
 CARDS = [
+    ("play", "launch", "Launch", "Make a play coin, then buy it and sell it on a real curve that turns into a pool.", "Devnet, free"),
+    ("play", "lottery", "The lottery", "It runs by itself: nobody holds the pot, and anyone can check the winner.", "Devnet, free"),
     ("play", "pit", "The Pit", "Write a snake in TypeScript, Python or Rust, or build it from blocks. It fights ours on Solana.", "Devnet, free"),
     ("play", "run", "Rat Run", "A running game where you can’t fake your score. Solana replays every move.", "Mainnet and devnet"),
     ("play", "allowance", "Rob this AI agent", "Its real key is public, and the program still guards its money.", "Mainnet, with a prize"),

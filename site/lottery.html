@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A lottery that runs by itself</title>
+<meta name="description" content="A lottery that runs by itself on Solana’s test network. Nobody runs it, anybody can draw it, and anybody can check the winner. Play money.">
+<meta property="og:title" content="A lottery that runs by itself">
+<meta property="og:description" content="Nobody holds the pot, and anybody can check the winner. On Solana’s test network, with play money.">
+<meta property="og:url" content="https://ratsdk.fun/lottery/">
+<meta property="og:image" content="https://ratsdk.fun/lottery/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "dark" ? "dark" : "light" } catch { document.documentElement.dataset.theme = "light" }</script>
+{{STYLE}}
+{{PLAY}}
+<style>
+.game { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(340px, .9fr); gap: 40px; align-items: center; margin-top: 8px }
+#drum { display: block; width: 100%; height: min(520px, 62vh); min-height: 340px }
+.pot { padding: 22px } .pot .n { margin: 0; color: var(--strong); font-size: 52px; font-weight: 700; letter-spacing: -.045em; line-height: 1.05; font-variant-numeric: tabular-nums } .pot .n small { font-size: 19px; font-weight: 550; letter-spacing: -.01em }
+.pair { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 16px 0 18px; padding: 14px 0; border: solid var(--line); border-width: 1px 0 } .pair small { display: block } .pair b { color: var(--strong); font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums }
+.count { display: flex; align-items: center; gap: 10px; margin: 0 0 12px } .count .b { width: 44px; padding: 8px 0; font-size: 19px; line-height: 1.2 } .count output { flex: 1; color: var(--strong); font-size: 18px; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums }
+.folk { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 0; padding: 0; list-style: none; max-width: none } .folk li { display: flex; align-items: center; gap: 7px; margin: 0; padding: 4px 11px; border-radius: 99px; background: var(--shade); font-size: 13px } .folk i { width: 10px; height: 10px; border-radius: 50% }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 64px; align-items: start } .split h2 { margin: 0 0 12px } .split > * { min-width: 0 }
+.own { padding: 20px } .own .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px }
+#proof { margin: 14px 0 0; font-size: 15px } #proof code { overflow-wrap: anywhere }
+#others { display: grid; gap: 8px; margin-top: 16px } #others a { display: flex; justify-content: space-between; gap: 14px; padding: 11px 15px; border: 1px solid var(--line); border-radius: 13px; text-decoration: none; font-size: 15px } #others a:hover { border-color: var(--soft) } #others a[aria-current] { border-color: var(--main) }
+@media (max-width: 980px) { .game, .split { grid-template-columns: minmax(0, 1fr); gap: 20px } .split { gap: 48px } #drum { height: 380px } }
+@media (max-width: 560px) { .own .three { grid-template-columns: 1fr } .pot .n { font-size: 42px } #drum { height: 280px; min-height: 0 } }
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="../launch/">launch</a>
+<a href="../status/" class="in-page">everything</a>
+<a href="https://github.com/fwmu/rat-sdk/tree/main/starter/lottery">source</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<p class="play"><i></i>Play money, on Solana’s test network</p>
+<h1>A lottery that runs by itself</h1>
+<p class="lead">A program holds the pot, so nobody can run off with it. When the time is up, a block that didn’t exist yet picks the winner, and the pot goes straight to them.</p>
+<div class="purse" id="purse"></div>
+<div class="game">
+<canvas id="drum" role="img" aria-label="A glass drum with a ball for each ticket"></canvas>
+<div class="card2 pot">
+<small id="which">In the pot</small>
+<p class="n"><span id="pot">0</span> <small>test SOL</small></p>
+<div class="pair"><div><small id="clock-is">Draw in</small><b id="clock">…</b></div><div><small>Tickets</small><b id="sold">0</b></div><div><small>Your chance</small><b id="chance">0%</b></div></div>
+<div id="buying"><div class="count"><button type="button" class="b" id="less" aria-label="One ticket fewer">−</button><output id="tickets">1 ticket</output><button type="button" class="b" id="more" aria-label="One ticket more">+</button></div>
+<button type="button" class="b go wide2" id="buy">Buy</button></div>
+<button type="button" class="b go wide2" id="draw" hidden>Draw the winner</button>
+<p class="say" id="say" role="status"></p>
+<ul class="folk" id="folk"></ul>
+</div>
+</div>
+<div class="split">
+<div><h2>The last draw</h2><p id="last">Nobody has won yet.</p><div id="proof"></div></div>
+<div><h2>Start your own</h2>
+<p>For your friends, your group or your stream. You pick the price and the time, and share the link.</p>
+<form class="card2 own" id="own"><div class="three"><label>Ticket, in test SOL<input id="price" value="0.001" inputmode="decimal" autocomplete="off"></label><label>Minutes to buy<input id="minutes" value="5" inputmode="numeric" autocomplete="off"></label><label>You keep<select id="cut"><option value="0">nothing</option><option value="1">1%</option><option value="5">5%</option><option value="10">10%</option></select></label></div><button class="b wide2">Start my lottery</button><p class="say" id="own-say" role="status">It costs 0.003 test SOL, and you get that back when you close it.</p></form>
+<div id="others"></div></div>
+</div>
+<div class="facts3">
+<div><h3>Nobody can take the pot</h3><p>Not even whoever started the lottery. The program only pays the winner, and it can’t be closed while anyone has a ticket.</p></div>
+<div><h3>Nobody knows the winner early</h3><p>Sales stop first. Then the next block’s hash picks the ticket, and that block doesn’t exist until sales are over.</p></div>
+<div><h3>It never needs us</h3><p>Anyone can send the draw. If this site goes away, the lottery still pays.</p></div>
+</div>
+<h2>Take the code</h2>
+<p>The program is {{BYTES}} bytes. Its rules are proven for every input: a prize never loses a lamport, and the winner is always a ticket that was sold. Its tests play 1,300 more rounds. It’s all <a href="https://github.com/fwmu/rat-sdk/tree/main/starter/lottery">open source</a>.</p>
+<p><small>It’s experimental, and nobody outside has audited it. Test SOL has no value, so there’s nothing to win here but the round. Whoever makes a block could skip it if they dislike its hash. That’s fine for play, and with real money you’d want a VRF, an audit, and to know what your country says about lotteries.</small></p>
+</main>
+<script src="../theme.js"></script>
+<script type="module" src="page.js"></script>
+</body>
+</html>

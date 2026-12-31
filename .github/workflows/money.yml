@@ -39,3 +39,25 @@ jobs:
         with: { bazelisk-cache: true }
       - name: Prove its rules
         run: cd my-${{ matrix.kind }} && bash prove.sh || { grep -vE '^(INFO|Loading|Analyzing)' .rattle/log.txt | head -150; exit 1; }
+      - name: Broken rules must not prove
+        shell: bash
+        run: |
+          cd my-${{ matrix.kind }} && cp src/rules.rt /tmp/right
+          broken() {
+            cp /tmp/right src/rules.rt && sed -i "$1" src/rules.rt
+            ! cmp -s /tmp/right src/rules.rt || { echo "::error::the edit did nothing: $1"; exit 1; }
+            if ./prove.sh > /tmp/out 2>&1; then echo "::error::it proved: $1"; exit 1; fi
+            grep -q "goal" /tmp/out || { tail -20 /tmp/out; echo "::error::refused for another reason: $1"; exit 1; }
+            echo "refused: $1"
+          }
+          if [ ${{ matrix.kind }} = lottery ]; then
+            broken 's/Ok((pot - kept, kept))/Ok((pot, kept))/'
+            broken 's|kept > pot / 10|kept > pot / 5|'
+            broken 's/Ok(luck % tickets)/Ok(luck)/'
+            broken 's/now >= ends/now > ends/'
+          else
+            broken 's/sol, left) + 1;/sol, left);/'
+            broken 's/mul_div(amount, sol, tokens);/mul_div(amount, sol, tokens) + 1;/'
+            broken 's/if pool { 0 } else { START_SOL }/0/'
+            broken 's/(high << 26)/(high << 25)/'
+          fi
