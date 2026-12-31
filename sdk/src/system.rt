@@ -8,6 +8,12 @@ pub const SYSTEM: Address = [0; 32];
 /// Moves lamports out of `from`, which signs.
 #[inline(always)]
 pub fn transfer(from: &mut Account, to: &mut Account, lamports: u64) -> Result<(), u64> {
+    transfer_signed(from, to, lamports, &[])
+}
+
+/// `transfer` out of an address of this program, such as a vault. `signers` holds its seeds.
+#[inline(always)]
+pub fn transfer_signed(from: &mut Account, to: &mut Account, lamports: u64, signers: &[&[&[u8]]]) -> Result<(), u64> {
     // The data is `tag` and `lamports`. `_unused` aligns both, so each takes one write.
     #[repr(C)]
     struct Data {
@@ -17,7 +23,7 @@ pub fn transfer(from: &mut Account, to: &mut Account, lamports: u64) -> Result<(
     }
     let data = Data { _unused: MaybeUninit::uninit(), tag: 2, lamports };
     let data = unsafe { core::slice::from_raw_parts((&data as *const Data as *const u8).add(4), 12) };
-    invoke_two(&SYSTEM, (from, true, true), (to, true, false), data, &[])
+    invoke_two(&SYSTEM, (from, true, true), (to, true, false), data, signers)
 }
 
 /// Creates `new` with `space` zeroed bytes, owned by `owner`, and brings it up to `lamports`.
