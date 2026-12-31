@@ -22,4 +22,4 @@ What differs:
 - A port takes exactly its accounts, and refuses extra or repeated ones. Anchor allows them.
 - Where a sum doesn't fit, Anchor's code panics, and a port returns an error.
 - A port has no IDL instructions and doesn't log the instruction's name, which is part of the difference in size and cost.
-- Nothing here is audited, and these ports aren't proven. The proofs cover [parts of rat-sdk](../README.md).
+- Nothing here is audited, and these ports aren't proven. The proofs cover [parts of rat-sdk](../docs/proofs.md).

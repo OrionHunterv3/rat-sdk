@@ -54,7 +54,7 @@ td:first-child { padding-left: 0; text-align: left }
 <tr><td>Withdraw</td><td>21,895</td><td><b>4,889</b></td><td>4,942</td></tr>
 </tbody></table></div>
 <p>The last three rows are compute units, which is what Solana counts instead of time. rat-sdk isn’t faster than Pinocchio. It’s a tie, in a slightly smaller file, and hopSOL’s own code has no <code>unsafe</code> in it.</p>
-<p>Leaving Anchor saved the most, and Pinocchio gets you that too. We went one step further because in Rattle a program’s rules can be proven. hopSOL’s aren’t yet. <a href="https://github.com/fwmu/rat-sdk#what-is-proven">These are</a>.</p>
+<p>Leaving Anchor saved the most, and Pinocchio gets you that too. We went one step further because in Rattle a program’s rules can be proven. hopSOL’s aren’t yet. <a href="https://github.com/fwmu/rat-sdk/blob/main/docs/proofs.md#what-is-proven">These are</a>.</p>
 
 <h2>Did the rewrite change anything?</h2>
 <p>Passing the same tests isn’t enough. A test only notices what it looks at. So we ran the old and the new program side by side, sent both every transaction from our tests, and compared every account that it named.</p>
