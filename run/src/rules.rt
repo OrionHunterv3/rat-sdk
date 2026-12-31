@@ -1,0 +1,105 @@
+//! The rules of the run. A rat runs down three lanes. Each player gets another track each day.
+//!
+//! The tape: its first byte says how many of the last byte's four moves aren't used. Then come the moves, one for each row, two bits
+//! each, the lowest first: 0 runs on, 1 goes a lane to the left, 2 to the right, and 3 jumps. A jump lasts for two rows.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+/// The moves can't be read, or go off the track, or jump in the air.
+pub const BAD_TAPE: u64 = 20;
+pub const HIT_CRATE: u64 = 21;
+pub const HIT_TRAP: u64 = 22;
+
+pub const NOTHING: u8 = 0;
+pub const CHEESE: u8 = 1;
+pub const TRAP: u8 = 2;
+pub const CRATE: u8 = 3;
+/// Rows in a level, and what a cheese counts for. A row counts for one.
+pub const LEVEL: u32 = 200;
+pub const CHEESE_WORTH: u32 = 10;
+
+/// The next random number. It never gets to 0 from another one.
+pub fn next(x: u16) -> u16 {
+    let x = x ^ (x << 7);
+    let x = x ^ (x >> 9);
+    x ^ (x << 8)
+}
+
+/// Where the random numbers start for this player on this day.
+pub fn seed(player: &[u8; 32], day: u16) -> u16 {
+    let mut x = 0xffffu16;
+    for b in player { x = next(x ^ *b as u16); }
+    for b in day.to_le_bytes() { x = next(x ^ b as u16); }
+    if x == 0 { 1 } else { x }
+}
+
+/// The track, made while it's being run: some free rows, maybe with cheese on one lane, and then a row with things in the way.
+/// One lane of that row is always free, or has a trap to jump over.
+pub struct Track {
+    numbers: u16,
+    /// The free rows that are left before the next things.
+    pub free: u32,
+    /// The lane with the cheese, or 3 for none.
+    pub cheese: u32,
+}
+
+impl Track {
+    pub fn new(seed: u16) -> Track {
+        Track { numbers: seed, free: 14, cheese: 1 }
+    }
+    /// What's on the three lanes of the next row, which is this many rows down the track.
+    pub fn row(&mut self, at: u32) -> [u8; 3] {
+        let mut lanes = [NOTHING; 3];
+        if self.free > 0 {
+            self.free -= 1;
+            if self.cheese < 3 { lanes[self.cheese as usize] = CHEESE; }
+            return lanes;
+        }
+        self.numbers = next(self.numbers);
+        let x = self.numbers as u32;
+        let level = at / LEVEL;
+        let open = x % 3;
+        let mut bits = x >> 4;
+        for lane in 0..3 {
+            if lane as u32 == open {
+                if level > 0 && (x >> 2) & 3 == 0 { lanes[lane] = TRAP; }
+            } else {
+                lanes[lane] = match bits & 3 { 0 => NOTHING, 1 => TRAP, _ => CRATE };
+                bits >>= 2;
+            }
+        }
+        self.free = 8 - if level < 3 { level } else { 3 } + ((x >> 8) & 1);
+        self.cheese = if (x >> 9) & 3 == 0 { 3 } else { (x >> 11) % 3 };
+        lanes
+    }
+}
+
+/// Runs the tape again. The score, or why it isn't a run.
+pub fn replay(seed: u16, tape: &[u8]) -> Result<u32, u64> {
+    if tape.len() < 2 || tape[0] > 3 { return Err(BAD_TAPE); }
+    let rows = (tape.len() as u32 - 1) * 4 - tape[0] as u32;
+    let mut track = Track::new(seed);
+    let (mut lane, mut air, mut cheese, mut at) = (1u32, 0u32, 0u32, 0u32);
+    for moves in &tape[1..] {
+        let mut moves = *moves;
+        for _ in 0..4 {
+            if at == rows { break; }
+            match moves & 3 {
+                1 => { if lane == 0 { return Err(BAD_TAPE); } lane -= 1; }
+                2 => { if lane == 2 { return Err(BAD_TAPE); } lane += 1; }
+                3 => { if air > 0 { return Err(BAD_TAPE); } air = 2; }
+                _ => {}
+            }
+            moves >>= 2;
+            match track.row(at)[lane as usize] {
+                CHEESE => cheese += 1,
+                TRAP => if air == 0 { return Err(HIT_TRAP); },
+                CRATE => return Err(HIT_CRATE),
+                _ => {}
+            }
+            if air > 0 { air -= 1; }
+            at += 1;
+        }
+    }
+    Ok(rows + cheese * CHEESE_WORTH)
+}

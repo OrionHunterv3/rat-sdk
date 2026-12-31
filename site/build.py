@@ -237,6 +237,13 @@ for file in ("weigh.js", "scene.js", "page.js"):
     shutil.copy(here / "fat" / file, out / "fat" / file)
 shutil.copy(here / "fat-card.png", out / "fat" / "card.png")
 
+# Rat Run, the game
+(out / "run").mkdir()
+(out / "run" / "index.html").write_text((here / "run.html").read_text().replace("{{STYLE}}", style))
+for file in ["page.js", "draw.js", "model.js", "chain.js", "config.json"]:
+    shutil.copy(here / "run" / file, out / "run" / file)
+shutil.copy(here / "run-card.png", out / "run" / "card.png")
+
 # How hopSOL was moved, and the command that checked it.
 (out / "twin").mkdir()
 (out / "twin" / "index.html").write_text((here / "twin.html").read_text().replace("{{STYLE}}", style))
