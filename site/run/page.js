@@ -170,7 +170,7 @@ $("put").onclick = async () => {
     const { cost, least } = await price(on), left = lamports - cost;
     if (left < 0 || (left > 0 && left < least)) {
       $("mine").scrollIntoView({ block: "center", behavior: "smooth" });
-      throw on === "devnet" ? "You need some free test SOL first. It’s below. Your run is kept." : `This one costs ${inSol(cost)} SOL. Send ${inSol(Math.ceil((cost + least) / 1e5) * 1e5)} SOL to your address below. Your run is kept.`;
+      throw on === "devnet" ? "You need some free test SOL first. It’s below. Your run is kept." : `This one costs ${inSol(cost)} SOL. ${$("mine").hidden ? "Save your key below, then send" : "Send"} ${inSol(Math.ceil((cost + least) / 1e5) * 1e5)} SOL to ${$("mine").hidden ? "the address you get" : "your address below"}. Your run is kept.`;
     }
     const { value } = await rpc(on, "getLatestBlockhash", { commitment: "confirmed" }), m = message(from58(value.blockhash), run);
     const secret = await crypto.subtle.importKey("pkcs8", Uint8Array.from([48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32, ...seed]), "Ed25519", false, ["sign"]);
@@ -243,7 +243,7 @@ $("save").onclick = () => {
 function wallet() {
   const test = net === "devnet", ok = test || localStorage.getItem(NETS[net].store + "-saved") === to58(me);
   $("mine").textContent = ok ? to58(me) : ""; $("mine").hidden = $("copy").hidden = !ok; $("drop").hidden = !test; $("save").hidden = test;
-  $("why").textContent = test ? "Your rat’s address. Test SOL is free and worth nothing." : ok ? "Send a little SOL here to put your scores on Solana. 0.002 is plenty for a first one." : "To send scores, first save your key. If this browser forgets it, that file is the only way to your SOL.";
+  $("why").textContent = test ? "Your rat’s address. Test SOL is free and worth nothing." : ok ? "Send a little SOL here to put your scores on Solana. 0.004 is plenty to start." : "To send scores, first save your key. If this browser forgets it, that file is the only way to your SOL.";
   $("copy").classList.toggle("main", !test); $("drop").classList.toggle("main", test); $("save").classList.toggle("main", !ok); $("save").textContent = ok ? "Save key again" : "Save my key";
 }
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText(to58(me)); say("Copied.") } catch { getSelection().selectAllChildren($("mine")); say("Press Ctrl+C or Command+C to copy it.") } };
