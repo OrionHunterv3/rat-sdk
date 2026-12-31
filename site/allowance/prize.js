@@ -5,7 +5,7 @@ async function look() {
     const r = await fetch("https://solana-rpc.publicnode.com", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getAccountInfo", params: [COINS, { encoding: "jsonParsed", commitment: "confirmed" }] }), signal: AbortSignal.timeout(20000) });
     const { result } = await r.json(); if (!result) throw 0;
     const left = BigInt(result.value?.data.parsed.info.tokenAmount.amount ?? 0);
-    $("prize").textContent = $("prize-top").textContent = `${(left / 1_000_000n).toLocaleString("en-US")} RAT`;
+    $("prize").textContent = `${(left / 1_000_000n).toLocaleString("en-US")} RAT`;
     const over = Date.now() > END, a = Object.assign(document.createElement("a"), { href: `https://explorer.solana.com/address/${COINS}`, textContent: over ? "It’s over" : "Coins have left" });
     $("taken").replaceChildren(left >= FULL ? "Nobody yet" : a);
   } catch { $("taken").textContent = "Can’t reach Solana"; }

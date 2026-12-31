@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rob this AI agent</title>
-<meta name="description" content="You stole an AI agent’s key. Its account holds 1 SOL. Try to take it, and see what Solana lets you have.">
+<meta name="description" content="You have an AI agent’s real key. Try to take the coins it guards on Solana mainnet. If you find a bug, they’re yours.">
 <meta property="og:title" content="Rob this AI agent">
-<meta property="og:description" content="You stole its key. Its account holds 1 SOL. How much can you take?">
+<meta property="og:description" content="Its real key is public. Find a bug and you keep what’s inside.">
 <meta property="og:url" content="https://ratsdk.fun/allowance/">
 <meta property="og:image" content="https://ratsdk.fun/allowance/card.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -24,9 +24,6 @@ h1 { margin: 0; color: var(--strong); font-size: clamp(38px, 5.4vw, 60px); line-
 h1 em { color: var(--red); font-style: normal }
 .lead { margin: 16px 0 0; font-size: 18px }
 .lead b { color: var(--strong); font-weight: 600; white-space: nowrap }
-.real { display: block; margin: 20px 0 0; padding: 14px 18px; border: 1px solid var(--red); border-radius: 12px; color: var(--strong); font-size: 17px; line-height: 1.4; text-decoration: none }
-.real b { display: block; font-size: 22px; letter-spacing: -.02em; font-weight: 600 }
-.real:hover { background: color-mix(in srgb, var(--red) 9%, transparent) }
 #real { scroll-margin-top: 24px }
 #play { grid-area: play; margin-top: 24px }
 #moves { display: flex; flex-wrap: wrap; gap: 8px }
@@ -42,7 +39,6 @@ h1 em { color: var(--red); font-style: normal }
 #own input::placeholder { color: var(--soft); opacity: 1 }
 #own button { flex: none; padding: 6px 14px; border: 0; border-radius: 8px; background: var(--line); color: var(--strong); font: inherit; font-size: 15px; cursor: pointer }
 .small { margin: 14px 0 0; color: var(--soft); font-size: 14px }
-.small button { padding: 0; border: 0; background: none; color: var(--strong); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
 #right { grid-area: stage; min-width: 0 }
 #stage-box { position: relative; height: 350px }
 #stage { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; -webkit-mask-image: linear-gradient(#000 84%, transparent); mask-image: linear-gradient(#000 84%, transparent) }
@@ -55,10 +51,8 @@ h1 em { color: var(--red); font-style: normal }
 #proof { margin-top: 10px; font-size: 14px }
 #proof summary { width: fit-content; color: var(--soft); cursor: pointer }
 #logs { max-height: 190px; margin: 8px 0 0; overflow: auto; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere }
-.bag { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 0 }
-.bag span { color: var(--soft); font-size: 15px }
-#got { color: var(--strong); font-size: 34px; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums }
-#end { margin-top: 10px }
+#end { margin-top: 18px }
+.plain { display: inline-block; text-decoration: none }
 #end p { margin: 0 0 12px }
 #end div { display: flex; flex-wrap: wrap; gap: 8px }
 .more { max-width: 760px; margin-top: 72px }
@@ -92,7 +86,7 @@ h1 em { color: var(--red); font-style: normal }
 <div class="top">
 <div class="say">
 <h1>Rob this <em>AI agent</em></h1>
-{{TOP}}<p class="lead"><b>Practice round:</b> you stole its key. Its account holds <b id="inside">1 SOL</b> of free test money, and a program lets that key spend <b id="limit">0.01 SOL a day</b>. Take what you can.</p>
+<p class="lead">You stole its real key. Its account on Solana mainnet holds <b id="inside">348,847 RAT</b>. Get any of it out and you keep it.</p>
 <noscript><p>This page needs JavaScript to ask Solana.</p></noscript>
 </div>
 <div id="right">
@@ -105,10 +99,9 @@ h1 em { color: var(--red); font-style: normal }
 </div>
 <div id="play" class="js-only">
 <div id="moves"></div>
-<form id="own" autocomplete="off"><input id="sum" type="text" inputmode="decimal" placeholder="Or your own amount" aria-label="How much SOL to take"><button>Take it</button></form>
-<p class="bag"><span>You got</span><b id="got">0 SOL</b><span id="part">of 1</span></p>
-<div id="end" hidden><p id="days"></p><div><button type="button" class="plain" id="post">Post your score</button><button type="button" class="plain" id="again">Start again</button></div></div>
-<p class="small"><span id="count"></span>. Or be the owner: <button type="button" id="stop">Stop the key</button></p>
+<form id="own" autocomplete="off"><input id="sum" type="text" inputmode="decimal" placeholder="Or your own amount" aria-label="How much RAT to take"><button>Take it</button></form>
+<p class="small"><span id="count"></span>. These buttons ask Solana what would happen, and send nothing. To rob it for real, <a href="#real">get the key</a>.</p>
+<div id="end" hidden><p>None of those worked. There may be a way nobody has thought of.</p><div><a class="plain" href="#real">Get the real key</a><button type="button" class="plain" id="post">Post about it</button></div></div>
 </div>
 </div>
 
@@ -138,8 +131,8 @@ node owner.mjs key</pre><button type="button" data-copy="c1">Copy</button></div>
 
 <section class="more">
 <h2>How this page works</h2>
-<p>Your browser sends each attack to Solana’s test network as a simulation. The network runs it on <a id="chain" href="https://github.com/fwmu/rat-sdk/tree/main/allowance">the real account</a> and gives its answer, but keeps no changes, so everyone finds the full day’s limit. You don’t need a wallet, and it’s test SOL.</p>
-<p>The rules for who may spend, how much and when are <a href="https://github.com/fwmu/rat-sdk/blob/main/allowance/src/rules.rt">proven</a> with Rattle for every possible input. The rest of the program is tested, not proven, and nobody has audited it, so don’t use it for real money yet. Two days can meet, so a thief could take one day’s limit just before a new day starts and another just after.</p>
+<p>Your browser sends each attack to Solana as a simulation. Mainnet runs it on <a id="chain" href="#real">the real account</a> and says what would happen, but nothing is sent and nothing changes. You don’t need a wallet for that.</p>
+<p>The rules for who may take coins, how many and when are <a href="https://github.com/fwmu/rat-sdk/blob/main/allowance-coins/src/rules.rt">proven</a> with Rattle for every possible input. The rest of the program is tested, not proven, and nobody has audited it. So there may be a bug, and don’t keep savings in it.</p>
 </section>
 </main>
 <script src="../theme.js"></script>
