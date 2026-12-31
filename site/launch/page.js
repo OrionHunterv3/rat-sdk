@@ -41,7 +41,7 @@ async function has(c) { const at = mine(); if (!at) return 0n; const a = await a
 let side = "buy", form = null;
 function chart(c) {
   const box = el("div", { id: "plot" }), p = c.prices.length > 1 ? c.prices : [c.prices[0], c.prices[0]], low = Math.min(...p), high = Math.max(...p), room = (high - low) * .12 || high * .1, a = low - room, b = high + room;
-  const w = 720, h = 290, right = 64, x = i => i / (p.length - 1) * (w - right), y = v => h - 8 - (v - a) / (b - a) * (h - 16), up = p.at(-1) >= p[0], hue = up ? "var(--good)" : "var(--bad)";
+  const small = innerWidth < 560, w = small ? 330 : 720, h = small ? 220 : 290, right = small ? 60 : 64, x = i => i / (p.length - 1) * (w - right), y = v => h - 8 - (v - a) / (b - a) * (h - 16), up = p.at(-1) >= p[0], hue = up ? "var(--good)" : "var(--bad)";
   const lines = [0, 1, 2, 3].map(i => a + (b - a) * (i + .5) / 4), path = p.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("");
   box.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="What the whole coin is worth after each trade, now ${sol(p.at(-1))} test SOL"><defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hue}" stop-opacity=".16"/><stop offset="1" stop-color="${hue}" stop-opacity="0"/></linearGradient></defs>${lines.map(v => `<line x1="0" x2="${w - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" vector-effect="non-scaling-stroke"/>`).join("")}<path d="${path}L${w - right} ${h}L0 ${h}Z" fill="url(#shade)"/><path d="${path}" fill="none" stroke="${hue}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/><line id="hair" y1="0" y2="${h}" stroke="var(--soft)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" visibility="hidden"/></svg>`;
   for (const v of lines) { const t = el("small", { textContent: sol(v) }); t.style.cssText = `position:absolute;right:0;top:${y(v) / h * 100}%;transform:translateY(-50%);font-variant-numeric:tabular-nums`; box.append(t) }
@@ -90,7 +90,7 @@ function trader() {
     quick.replaceChildren(...(side === "buy" ? [["0.0005"], ["0.001"], ["0.002"]] : [["25%", 4n], ["50%", 2n], ["All", 1n]]).map(([t, part]) => el("button", { type: "button", className: "b", textContent: t, disabled: side === "sell" && !bag, onclick: () => { if (part) { const n = bag / part; input.value = String(Number(n) / 1e6); quick.all = part === 1n ? input.value : null } else input.value = t; tell() } })));
     go.textContent = `${side === "buy" ? "Buy" : "Sell"} ${open.ticker}`; tell(); own_();
   }
-  const own_ = () => yours.replaceChildren(bag ? `You have ${many(bag)} ${open.ticker}, worth ${sol(pays(open, bag), 5)} test SOL.` : "You don’t have any yet.");
+  const own_ = () => yours.replaceChildren(bag ? `You have ${many(bag)} ${open.ticker}, worth ${sol(pays(open, bag), 5)} test SOL.` : `You don’t have any ${open.ticker}.`);
   input.oninput = tell;
   const f = el("form", { className: "card2" }, seg, yours, label, quick, quote, go, out);
   f.onsubmit = async e => {

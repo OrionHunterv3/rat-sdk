@@ -25,7 +25,7 @@ function show() {
   if (!now) return; const me = seat(), cost = now.price * BigInt(want);
   $("which").textContent = at === CONFIG.house ? `Round ${now.round}: in the pot` : `${same(now.maker, from58(mine() ?? "") ?? []) ? "Your" : brief(to58(now.maker)) + "’s"} lottery, round ${now.round}: in the pot`;
   $("pot").textContent = sol(now.pot); $("sold").textContent = now.tickets; $("chance").textContent = me ? `${(me.count / now.tickets * 100).toFixed(me.count === now.tickets ? 0 : 1)}%` : "0%";
-  $("tickets").textContent = plural(want); $("buy").textContent = `Buy for ${sol(cost)} test SOL`; $("less").disabled = want < 2 || busy; $("more").disabled = want > 99 || busy;
+  $("tickets").textContent = plural(want); $("enter").textContent = `Buy for ${sol(cost)} test SOL`; $("less").disabled = want < 2 || busy; $("more").disabled = want > 99 || busy;
   $("folk").replaceChildren(...now.seats.map((s, i) => { const dot = el("i"); dot.style.background = HUES[i % HUES.length]; return el("li", {}, dot, `${name(s.key)}, ${s.count}`) }));
   const stamp = `${now.round}:${now.seats.map(s => s.count)}`; if (stamp !== filled && !showing) { bowl.fill(now.seats.map(s => s.count), filled.split(":")[0] !== String(now.round)); filled = stamp }
   if (now.last) {
@@ -37,7 +37,7 @@ function show() {
   if (now.maker && to58(now.maker) === mine() && at !== CONFIG.house) {
     const row = el("div", { className: "row", id: "maker" }), copy = el("button", { type: "button", className: "b s", textContent: "Copy the link", onclick: async () => { try { await navigator.clipboard.writeText(location.href); copy.textContent = "Copied" } catch { copy.textContent = "Copy it from the address bar" } } }); row.append(copy);
     if (now.kept) row.append(el("button", { type: "button", className: "b s", textContent: `Take your ${sol(now.kept, 6)}`, onclick: () => run(async k => { await send(k, [{ program: PROGRAM, accounts: [W(k.me), W(from58(at))], data: [4] }]); say("It’s in your wallet.") }) }));
-    if (!now.tickets) row.append(el("button", { type: "button", className: "b s", textContent: "Close it", onclick: () => run(async k => { await send(k, [{ program: PROGRAM, accounts: [W(k.me), W(from58(at))], data: [5] }]); location.hash = ""; say("It’s closed, and its test SOL is back in your wallet.") }) }));
+    if (!now.tickets) row.append(el("button", { type: "button", className: "b s", textContent: "Close it", onclick: async () => { let shut = false; await run(async k => { await send(k, [{ program: PROGRAM, accounts: [W(k.me), W(from58(at))], data: [5] }]); shut = true }); if (shut) { history.replaceState(null, "", location.pathname); await route(true).catch(() => {}); say("Your lottery is closed, and its test SOL is back in your wallet. This is the main one.") } } }));
     $("say").after(row);
   }
   clock();
@@ -50,11 +50,11 @@ async function look() {
   now = l; show();
 }
 async function run(work) {
-  if (busy) return; busy = true; for (const b of ["buy", "draw", "less", "more"]) $(b).disabled = true; say("One moment…");
-  try { await work(await key()) } catch (e) { bowl.spin(false); showing = false; say(why(e), true); console.warn(e) } finally { busy = false; for (const b of ["buy", "draw", "less", "more"]) $(b).disabled = false; await look().catch(() => {}); refill(); others().catch(() => {}) }
+  if (busy) return; busy = true; for (const b of ["enter", "draw", "less", "more"]) $(b).disabled = true; say("One moment…");
+  try { await work(await key()) } catch (e) { bowl.spin(false); showing = false; say(why(e), true); console.warn(e) } finally { busy = false; for (const b of ["enter", "draw", "less", "more"]) $(b).disabled = false; await look().catch(() => {}); refill(); others().catch(() => {}) }
 }
 $("less").onclick = () => { want--; show() }; $("more").onclick = () => { want++; show() };
-$("buy").onclick = () => run(async k => {
+$("enter").onclick = () => run(async k => {
   const n = want, first = !now.ends; await need(k, Number(now.price) * n + 345_000, say); say("Buying…");
   const id = await send(k, [{ program: PROGRAM, accounts: [W(k.me), W(from58(at)), R(SYSTEM)], data: [1, ...number(now.round, 4), ...number(n, 8)] }]);
   want = 1; say(`You bought ${plural(n)}.${first ? " Your ticket started the clock." : ""}`, false, ["See it on Solana", see(id)]);
@@ -103,7 +103,7 @@ async function route(jump) {
   const m = location.hash.match(/^#lottery=([1-9A-HJ-NP-Za-km-z]{32,44})$/); at = m && from58(m[1])?.length === 32 ? m[1] : CONFIG.house;
   now = null; filled = ""; want = 1; say(""); await look(); others().catch(() => {}); if (jump) scrollTo({ top: 0, behavior: "smooth" });
 }
-addEventListener("hashchange", () => { if (!busy) route(true).catch(e => say(e.message, true)) });
+addEventListener("hashchange", async () => { while (busy) await pause(300); route(true).catch(e => say(e.message, true)) });
 
 refill(); await document.fonts.load("700 20px Figtree").catch(() => {}); await route(false).catch(e => say(e.message, true));
 setInterval(clock, 500);
