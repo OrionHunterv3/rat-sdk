@@ -1,0 +1,33 @@
+//! limit: only so much may leave in a day
+//! remember: day: I64, spent: U64, most: U64,
+//! ask: let now = sysvar::clock().time;
+//! ask: let spent = after_spend(now, s.day.get(), s.spent.get(), lamports, s.most.get()).map_err(refuse)?;
+//! ask: s.day.set(day_after(now, s.day.get()));
+//! ask: s.spent.set(spent);
+//! note: Start `day` and `spent` at 0. A new day starts 24 hours after the last one did.
+
+pub const OVER_LIMIT: u64 = 20;
+
+/// What has left today once `amount` leaves too, or why it can't. `most` is the limit.
+#[inline(always)]
+#[total]
+pub fn after_spend(now: i64, day: i64, spent: u64, amount: u64, most: u64) -> Result<u64, u64>
+    ensures never_over { (after : _) → result ≡ Ok after → after ≤ most }
+    ensures counts_it { (after : _) → result ≡ Ok after → amount ≤ after }
+    ensures counts_the_day { (after : _) → result ≡ Ok after → now -ℤ day <ℤ pos 86400 → after ≡ spent + amount }
+    ensures never_stuck { (code : _) → result ≡ Err code → most < spent + amount }
+{
+    let today = if now.saturating_sub(day) >= 86_400 { 0 } else { spent };
+    if today > most || amount > most - today { return Err(OVER_LIMIT); }
+    Ok(today + amount)
+}
+
+/// When the day began that `now` is in.
+#[inline(always)]
+#[total]
+pub fn day_after(now: i64, day: i64) -> i64
+    ensures same_day { now -ℤ day <ℤ pos 86400 → result ≡ day }
+    ensures now_or_same { (result ≡ now) ⊎ (result ≡ day) }
+{
+    if now.saturating_sub(day) >= 86_400 { now } else { day }
+}

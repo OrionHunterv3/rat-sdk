@@ -1,0 +1,23 @@
+//! friends: two of three people have to sign
+//! remember: a: Address, b: Address, c: Address,
+//! ask: let signed = |who: &Account, is: &Address| who.is_signer() && same(who.key(), is);
+//! ask: let answer = two_of_three(signed(&a, &s.a), signed(&b, &s.b), signed(&c, &s.c));
+//! ask: if answer != 0 { return Err(refuse(answer)); }
+//! note: The instruction gets all three accounts, and any two of them sign. If one loses their key, the other two still can.
+
+pub const NEEDS_TWO: u64 = 21;
+
+/// Whether two of the three signed. 0 is yes, and anything else is the error.
+#[inline(always)]
+#[total]
+pub fn two_of_three(a: bool, b: bool, c: bool) -> u64
+    ensures never_alone { result ≡ 0 → ((a ≡ true) × (b ≡ true)) ⊎ ((a ≡ true) × (c ≡ true)) ⊎ ((b ≡ true) × (c ≡ true)) }
+    ensures a_and_b { a ≡ true → b ≡ true → result ≡ 0 }
+    ensures a_and_c { a ≡ true → c ≡ true → result ≡ 0 }
+    ensures b_and_c { b ≡ true → c ≡ true → result ≡ 0 }
+{
+    if a && b { return 0; }
+    if a && c { return 0; }
+    if b && c { return 0; }
+    NEEDS_TWO
+}

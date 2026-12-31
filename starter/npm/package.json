@@ -1,16 +1,18 @@
 {
   "name": "rat-sdk",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Starts a Solana program written in Rattle, with its tests and a first proof",
   "type": "module",
   "bin": {
     "rat-sdk": "new.js"
   },
   "files": [
+    "add.js",
     "blank",
     "client.js",
     "deploy.js",
     "new.js",
+    "parts",
     "template",
     "twin.cjs",
     "twin.js"

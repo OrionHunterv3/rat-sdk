@@ -1,0 +1,108 @@
+//! A safe that uses every part of `npx rat-sdk add`: two of three people sign, only so much leaves
+//! in a day, nothing leaves before it opens, and an heir gets it if they all go quiet.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod rules;
+
+use rat_sdk::{instructions, refuse, same, state, state::State, system, sysvar, Account, Address, Args, Input, I64, U64};
+use rules::{after_spend, day_after, is_open, may_inherit, two_of_three};
+
+const TOO_MUCH: u64 = 10;
+
+state! {
+    pub struct Safe = 1 {
+        a: Address, b: Address, c: Address,
+        heir: Address, seen: I64, quiet: I64,
+        opens: I64,
+        day: I64, spent: U64, most: U64,
+        balance: U64,
+    }
+}
+
+instructions! {
+    0 => open,
+    1 => put,
+    2 => take,
+    3 => inherit,
+}
+
+/// Makes an empty safe in a new account, which signs too.
+/// accounts: [a: signer mut, safe: signer mut, b, c, heir, system]
+/// data: [opens: i64, most: u64, quiet: i64]
+fn open(input: Input<6>) -> Result<(), u64> {
+    let [mut a, mut safe, b, c, heir, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let (opens, most, quiet) = (args.i64()?, args.u64()?, args.i64()?);
+    args.end()?;
+    system::create(&mut a, &mut safe, Safe::SPACE, input.program, &[])?;
+    let (now, zero) = (I64::new(sysvar::clock().time), U64::new(0));
+    safe.store(input.program, Safe {
+        a: *a.key(), b: *b.key(), c: *c.key(), heir: *heir.key(), seen: now, quiet: I64::new(quiet),
+        opens: I64::new(opens), day: I64::new(0), spent: zero, most: U64::new(most), balance: zero,
+    })
+}
+
+/// Puts lamports into the safe. Anyone may.
+/// accounts: [from: signer mut, safe: mut, system]
+/// data: [lamports: u64]
+fn put(input: Input<3>) -> Result<(), u64> {
+    let [mut from, mut safe, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let lamports = args.u64()?;
+    args.end()?;
+    let s = safe.load_mut::<Safe>(input.program)?;
+    s.balance.set(s.balance.get().checked_add(lamports).ok_or_else(|| refuse(TOO_MUCH))?);
+    system::transfer(&mut from, &mut safe, lamports)
+}
+
+/// Takes lamports out. Any two of the three sign.
+/// accounts: [a, b, c, safe: mut, to: mut]
+/// data: [lamports: u64]
+fn take(input: Input<5>) -> Result<(), u64> {
+    let [a, b, c, mut safe, mut to] = input.accounts;
+    let mut args = Args::new(input.data);
+    let lamports = args.u64()?;
+    args.end()?;
+    let s = safe.load_mut::<Safe>(input.program)?;
+
+    let signed = |who: &Account, is: &Address| who.is_signer() && same(who.key(), is);
+    let answer = two_of_three(signed(&a, &s.a), signed(&b, &s.b), signed(&c, &s.c));
+    if answer != 0 { return Err(refuse(answer)); }
+
+    let answer = is_open(sysvar::clock().time, s.opens.get());
+    if answer != 0 { return Err(refuse(answer)); }
+
+    let now = sysvar::clock().time;
+    let spent = after_spend(now, s.day.get(), s.spent.get(), lamports, s.most.get()).map_err(refuse)?;
+    s.day.set(day_after(now, s.day.get()));
+    s.spent.set(spent);
+
+    s.seen.set(now);
+    s.balance.set(s.balance.get().checked_sub(lamports).ok_or_else(|| refuse(TOO_MUCH))?);
+    pay(&mut safe, &mut to, lamports)
+}
+
+/// Gives the heir all of it, once nobody has taken anything for long enough.
+/// accounts: [heir: signer mut, safe: mut]
+/// data: []
+fn inherit(input: Input<2>) -> Result<(), u64> {
+    let [mut heir, mut safe] = input.accounts;
+    Args::new(input.data).end()?;
+    let s = safe.load_mut::<Safe>(input.program)?;
+
+    let is_heir = heir.is_signer() && same(heir.key(), &s.heir);
+    let answer = may_inherit(is_heir, sysvar::clock().time, s.seen.get(), s.quiet.get());
+    if answer != 0 { return Err(refuse(answer)); }
+
+    let all = s.balance.get();
+    s.balance.set(0);
+    pay(&mut safe, &mut heir, all)
+}
+
+fn pay(safe: &mut Account, to: &mut Account, lamports: u64) -> Result<(), u64> {
+    let left = safe.lamports().checked_sub(lamports).ok_or_else(|| refuse(TOO_MUCH))?;
+    let sum = to.lamports().checked_add(lamports).ok_or_else(|| refuse(TOO_MUCH))?;
+    safe.set_lamports(left);
+    to.set_lamports(sum);
+    Ok(())
+}

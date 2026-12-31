@@ -1,0 +1,3 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(name = "starter_safe", proved = False, deps = ["//programs/rat_sdk"])

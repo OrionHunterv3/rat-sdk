@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { add } from "./add.js";
 import { client, made } from "./client.js";
 import { deploy } from "./deploy.js";
 
@@ -18,6 +19,16 @@ if (process.argv[2] === "client" && process.argv.length > 3) {
     process.exit(1);
   }
   console.log(`Wrote ${to}.`);
+  process.exit();
+}
+
+if (process.argv[2] === "add") {
+  try {
+    console.log(add(process.argv.slice(3)));
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
   process.exit();
 }
 
@@ -42,6 +53,7 @@ const name = words[0] === "new" ? words[1] ?? "my-program" : words[0] ?? "";
 if (words.length > (words[0] === "new" ? 2 : 1) || !/^[a-z][a-z0-9-]*$/.test(name)) {
   console.error(`Usage: npx rat-sdk new my-program           a vault for SOL, to try out and change
        npx rat-sdk new my-program --blank   one small instruction, to start your own
+       npx rat-sdk add                      proven rules to put in your program
        npx rat-sdk client src/lib.rt client.ts
        npx rat-sdk deploy
        npx rat-sdk twin old.so new.so       your tests, on two builds at once

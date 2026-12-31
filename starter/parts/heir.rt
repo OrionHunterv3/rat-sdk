@@ -1,0 +1,24 @@
+//! heir: someone you pick gets it if you go quiet
+//! remember: heir: Address, seen: I64, quiet: I64,
+//! ask: let is_heir = heir.is_signer() && same(heir.key(), &s.heir);
+//! ask: let answer = may_inherit(is_heir, sysvar::clock().time, s.seen.get(), s.quiet.get());
+//! ask: if answer != 0 { return Err(refuse(answer)); }
+//! note: This goes in an instruction of its own. Set `seen` to the time whenever the owner signs, or the heir can come early.
+
+pub const NOT_HEIR: u64 = 23;
+pub const STILL_HERE: u64 = 24;
+
+/// Whether the heir may have it: only once the owner has been away for `quiet` seconds.
+/// 0 is yes, and anything else is the error.
+#[inline(always)]
+#[total]
+pub fn may_inherit(is_heir: bool, now: i64, seen: i64, quiet: i64) -> u64
+    ensures only_the_heir { result ≡ 0 → is_heir ≡ true }
+    ensures never_early { result ≡ 0 → quiet ≤ℤ now -ℤ seen }
+    ensures never_stuck { is_heir ≡ true → seen ≤ℤ now → quiet ≤ℤ now -ℤ seen → result ≡ 0 }
+{
+    if !is_heir { return NOT_HEIR; }
+    let away = now.saturating_sub(seen);
+    if away < quiet || away < 0 { return STILL_HERE; }
+    0
+}

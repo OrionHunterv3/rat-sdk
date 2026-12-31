@@ -17,6 +17,21 @@ This package makes the starting files and the TypeScript client. The library its
 
 Experimental and unaudited. Don't use it with real funds.
 
+## Add a proven rule
+
+```sh
+npx rat-sdk add limit
+```
+
+| Part | What it does |
+| --- | --- |
+| `limit` | only so much may leave in a day |
+| `friends` | two of three people have to sign |
+| `lock` | nothing leaves before a day you pick |
+| `heir` | someone you pick gets it if you go quiet |
+
+This puts the rule in your `src/rules.rt` with its promises, and shows the lines that call it. It becomes your code, and it's proven again on each push. The proof covers the rule. Your program still has to pass it the right facts, so test that. [This safe](https://github.com/fwmu/rat-sdk/tree/main/starter/safe) uses all four, with its tests.
+
 ## Change a program without breaking it
 
 ```sh

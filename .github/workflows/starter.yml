@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [vault, blank, jar]
+        kind: [vault, blank, jar, safe]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     defaults:
@@ -25,6 +25,8 @@ jobs:
           cd /tmp && node "$GITHUB_WORKSPACE/starter/npm/new.js" new hello ${{ matrix.kind != 'vault' && '--blank' || '' }}
           # The program that ratsdk.fun/learn builds.
           [ ${{ matrix.kind }} != jar ] || cp -r "$GITHUB_WORKSPACE/learn/jar/." hello/
+          # Every part of `npx rat-sdk add`.
+          [ ${{ matrix.kind }} != safe ] || (cd hello && node "$GITHUB_WORKSPACE/starter/npm/new.js" add limit friends lock heir)
       - name: The first proof, with nothing kept from before
         run: |
           cd /tmp/hello && start=$SECONDS
@@ -50,6 +52,16 @@ jobs:
             broken 's/if now < opens/if now <= opens/'
             broken 's/if amount > balance/if amount >= balance/'
             broken 's/Ok(balance - amount)/Ok(balance)/'
+          elif [ ${{ matrix.kind }} = safe ]; then
+            broken 's/if today > most || amount > most - today/if amount > most/'
+            broken 's/Ok(today + amount)/Ok(today)/'
+            broken 's/>= 86_400 { 0 }/>= 3_600 { 0 }/'
+            broken 's/>= 86_400 { now }/>= 3_600 { now }/'
+            broken 's/if a && b {/if a {/'
+            broken 's/if b && c { return 0; }//'
+            broken 's/if now < opens/if now <= opens/'
+            broken 's/if !is_heir/if false/'
+            broken 's/if away < quiet ||/if/'
           else
             broken 's/lamports == 0/lamports == 1/'
           fi
