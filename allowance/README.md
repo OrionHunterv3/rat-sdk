@@ -1,5 +1,7 @@
 # An allowance for AI agents
 
+**[Try to rob one](https://ratsdk.fun/allowance/)**, without a wallet.
+
 Give an AI agent its own key and so much SOL a day. If it gets tricked, or someone steals the key, they get what's left of that day's limit and nothing more, until you stop it.
 
 The limit isn't in a prompt or on a server. It's in this program on Solana, which refuses the payment.
@@ -18,9 +20,11 @@ It's new and nobody has audited it. It runs on devnet, so try it with test SOL.
 
 ```sh
 node agent.mjs key    # makes the agent's key, and prints its address
+node owner.mjs key    # makes yours; get test SOL for it at https://faucet.solana.com
+node owner.mjs open AGENT_ADDRESS 0.05 1    # 0.05 SOL a day, with 1 SOL inside
 ```
 
-Open an allowance for that address, and send the address itself a little SOL for network fees. Then add the server to your agent:
+The last command prints the allowance's address. Send the agent's address a little SOL too, about 0.01, for network fees. Then add the server to your agent:
 
 ```json
 {
@@ -33,5 +37,7 @@ Open an allowance for that address, and send the address itself a little SOL for
   }
 }
 ```
+
+`node owner.mjs limit ALLOWANCE 0` stops the agent, and `node owner.mjs close ALLOWANCE` takes everything back.
 
 The limit counts SOL that leaves the allowance. The little SOL that the agent holds for fees is outside it. Two days in a row can meet, so somebody with the key could spend one day's limit right before a new day starts and another right after.

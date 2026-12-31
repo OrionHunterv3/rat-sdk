@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rob this AI agent</title>
+<meta name="description" content="You stole an AI agent’s key. Its account holds 1 SOL. Try to take it, and see what Solana lets you have.">
+<meta property="og:title" content="Rob this AI agent">
+<meta property="og:description" content="You stole its key. Its account holds 1 SOL. How much can you take?">
+<meta property="og:url" content="https://ratsdk.fun/allowance/">
+<meta property="og:image" content="https://ratsdk.fun/allowance/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#0b0d11">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
+{{STYLE}}
+<style>
+nav, main { max-width: 1080px }
+main { padding-top: 48px }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-areas: "say stage" "play stage"; grid-template-rows: auto 1fr; gap: 0 32px }
+.say { grid-area: say }
+h1 { margin: 0; color: var(--strong); font-size: clamp(38px, 5.4vw, 60px); line-height: 1.04; letter-spacing: -.035em; font-weight: 600; text-wrap: balance }
+h1 em { color: var(--red); font-style: normal }
+.lead { margin: 16px 0 0; font-size: 18px }
+.lead b { color: var(--strong); font-weight: 600; white-space: nowrap }
+#play { grid-area: play; margin-top: 24px }
+#moves { display: flex; flex-wrap: wrap; gap: 8px }
+#moves button, .plain { padding: 9px 15px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--strong); font: inherit; font-size: 15px; cursor: pointer }
+#moves button:first-child { border-color: #d5330d; background: #d5330d; color: #fff; font-weight: 600 }
+#moves button:hover, .plain:hover { border-color: var(--red) }
+#moves button:first-child:hover { background: #bd2c0a }
+#moves .tried:not(:first-child) { color: var(--soft) }
+.busy #moves button, .busy #own button { opacity: .6 }
+#own { display: flex; gap: 8px; margin: 10px 0 0; max-width: 300px; padding: 5px; border: 1px solid var(--line); border-radius: 12px }
+#own:focus-within { border-color: var(--red) }
+#own input { flex: 1; min-width: 0; padding: 6px 10px; border: 0; outline: 0; background: none; color: var(--strong); font: inherit; font-size: 15px }
+#own input::placeholder { color: var(--soft); opacity: 1 }
+#own button { flex: none; padding: 6px 14px; border: 0; border-radius: 8px; background: var(--line); color: var(--strong); font: inherit; font-size: 15px; cursor: pointer }
+.small { margin: 14px 0 0; color: var(--soft); font-size: 14px }
+.small button { padding: 0; border: 0; background: none; color: var(--strong); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer }
+#right { grid-area: stage; min-width: 0 }
+#stage-box { position: relative; height: 350px }
+#stage { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; -webkit-mask-image: linear-gradient(#000 84%, transparent); mask-image: linear-gradient(#000 84%, transparent) }
+#stage:active { cursor: grabbing }
+#stage-box.flat { display: none }
+#answer { min-height: 132px; padding: 0 8px }
+#head { margin: 0; color: var(--strong); font-size: clamp(28px, 3.6vw, 38px); line-height: 1.1; letter-spacing: -.03em; font-weight: 600 }
+.no #head { color: var(--red) }
+#why { margin: 6px 0 0; font-size: 17px }
+#proof { margin-top: 10px; font-size: 14px }
+#proof summary { width: fit-content; color: var(--soft); cursor: pointer }
+#logs { max-height: 190px; margin: 8px 0 0; overflow: auto; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere }
+.bag { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 0 }
+.bag span { color: var(--soft); font-size: 15px }
+#got { color: var(--strong); font-size: 34px; letter-spacing: -.03em; font-weight: 600; font-variant-numeric: tabular-nums }
+#end { margin-top: 10px }
+#end p { margin: 0 0 12px }
+#end div { display: flex; flex-wrap: wrap; gap: 8px }
+.more { max-width: 760px; margin-top: 72px }
+.more h2 { margin: 0 0 10px; color: var(--strong); font-size: 28px; line-height: 1.15; letter-spacing: -.03em; font-weight: 600 }
+.more h3 { margin: 24px 0 8px; color: var(--strong); font-size: 17px; font-weight: 600 }
+.code { position: relative }
+.code pre { margin: 0; padding: 14px 76px 14px 16px; border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; font-size: 13.5px }
+.code button { position: absolute; top: 8px; right: 8px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--back); color: var(--strong); font: inherit; font-size: 13px; cursor: pointer }
+@media (max-width: 860px) {
+  main { padding-top: 28px }
+  .top { grid-template-columns: minmax(0, 1fr); grid-template-areas: "say" "stage" "play"; grid-template-rows: none }
+  #stage-box { height: min(60vw, 330px); margin-top: 6px }
+  #answer { min-height: 104px; padding: 0 }
+  #play { margin-top: 12px }
+  .more { margin-top: 56px }
+}
+</style>
+</head>
+<body class="busy">
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="../learn/">learn</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<div class="top">
+<div class="say">
+<h1>Rob this <em>AI agent</em></h1>
+<p class="lead">You stole its key. Its account on Solana’s test network holds <b id="inside">1 SOL</b>, and a program lets that key spend <b id="limit">0.01 SOL a day</b>. Take what you can.</p>
+<noscript><p>This page needs JavaScript to ask Solana.</p></noscript>
+</div>
+<div id="right">
+<div id="stage-box"><canvas id="stage" data-scene="rob" role="img" aria-label="A rat next to a cage full of cheese. It jumps at the cage when you try to rob it."></canvas></div>
+<div id="answer" class="wait" aria-live="polite">
+<p id="head">You have the agent’s key</p>
+<p id="why">Pick a way to rob it.</p>
+<details id="proof" hidden><summary>What Solana said</summary><pre id="logs"></pre></details>
+</div>
+</div>
+<div id="play" class="js-only">
+<div id="moves"></div>
+<form id="own" autocomplete="off"><input id="sum" type="text" inputmode="decimal" placeholder="Or your own amount" aria-label="How much SOL to take"><button>Take it</button></form>
+<p class="bag"><span>You got</span><b id="got">0 SOL</b><span id="part">of 1</span></p>
+<div id="end" hidden><p id="days"></p><div><button type="button" class="plain" id="post">Post your score</button><button type="button" class="plain" id="again">Start again</button></div></div>
+<p class="small"><span id="count"></span>. Or be the owner: <button type="button" id="stop">Stop the key</button></p>
+</div>
+</div>
+
+<section class="more">
+<h2>Why an agent needs this</h2>
+<p>An AI agent that can pay for things holds a key. If someone tricks the agent with a clever message, or copies the key, a normal wallet is empty a second later.</p>
+<p>Here the SOL isn’t in the agent’s wallet. It’s in an account that follows a limit you set, and only you can change it. It doesn’t matter how good the trick is, since the agent can’t say yes to more than its limit.</p>
+</section>
+
+<section class="more">
+<h2>Give your own agent an allowance</h2>
+<p>It runs on devnet, with free test SOL. You need Node 20 or newer.</p>
+<h3>1. Make a key for the agent and one for you</h3>
+<div class="code"><pre id="c1">git clone --depth 1 https://github.com/fwmu/rat-sdk
+cd rat-sdk/allowance
+node agent.mjs key
+node owner.mjs key</pre><button type="button" data-copy="c1">Copy</button></div>
+<p>Get test SOL for your address at <a href="https://faucet.solana.com">faucet.solana.com</a>. Send the agent’s address a little of it too, about 0.01, for network fees.</p>
+<h3>2. Open the allowance</h3>
+<p>This one can spend 0.05 SOL a day and starts with 1 SOL inside. It prints the allowance’s address.</p>
+<div class="code"><pre id="c2">node owner.mjs open AGENT_ADDRESS 0.05 1</pre><button type="button" data-copy="c2">Copy</button></div>
+<h3>3. Connect your agent</h3>
+<p>For Claude Code it’s one line. Any app that speaks MCP works <a href="https://github.com/fwmu/rat-sdk/tree/main/allowance#connect-an-agent">the same way</a>.</p>
+<div class="code"><pre id="c3">claude mcp add allowance -e ALLOWANCE=ALLOWANCE_ADDRESS -- node "$PWD/agent.mjs"</pre><button type="button" data-copy="c3">Copy</button></div>
+<p>To stop the agent, run <code>node owner.mjs limit ALLOWANCE_ADDRESS 0</code>. To take everything back, run <code>node owner.mjs close ALLOWANCE_ADDRESS</code>.</p>
+</section>
+
+<section class="more">
+<h2>How this page works</h2>
+<p>Your browser sends each attack to Solana’s test network as a simulation. The network runs it on <a id="chain" href="https://github.com/fwmu/rat-sdk/tree/main/allowance">the real account</a> and gives its answer, but keeps no changes, so everyone finds the full day’s limit. You don’t need a wallet, and it’s test SOL.</p>
+<p>The rules for who may spend, how much and when are <a href="https://github.com/fwmu/rat-sdk/blob/main/allowance/src/rules.rt">proven</a> with Rattle for every possible input. The rest of the program is tested, not proven, and nobody has audited it, so don’t use it for real money yet. Two days can meet, so a thief could take one day’s limit just before a new day starts and another just after.</p>
+</section>
+</main>
+<script src="../theme.js"></script>
+<script src="../fat/scene.js"></script>
+<script type="module" src="page.js"></script>
+</body>
+</html>

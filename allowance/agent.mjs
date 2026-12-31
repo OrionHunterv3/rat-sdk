@@ -2,53 +2,12 @@
 // Lets an AI agent spend from its allowance, as an MCP server. The key it holds can only spend what the program on Solana allows.
 //   node agent.mjs key       makes the agent's key, and prints its address
 //   node agent.mjs           runs the server; it needs ALLOWANCE, the address of the allowance
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { from58, inSol, keyOf, lamportsOf, makeKey, rpc, to58 } from "./solana.mjs";
 
-const RPC = process.env.SOLANA_RPC || "https://api.devnet.solana.com", FILE = process.env.AGENT_KEY || join(homedir(), ".config", "rat-allowance", "agent.json");
-const LETTERS = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz", FEE = 5000;
-function to58(bytes) { let n = 0n, s = ""; for (const b of bytes) n = n * 256n + BigInt(b); for (; n; n /= 58n) s = LETTERS[Number(n % 58n)] + s; for (const b of bytes) { if (b) break; s = "1" + s; } return s; }
-/** The 32 bytes of an address, or null. */
-function from58(text) {
-  if (typeof text !== "string" || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(text)) return null;
-  let n = 0n; for (const c of text) n = n * 58n + BigInt(LETTERS.indexOf(c));
-  if (n >> 256n) return null;
-  const bytes = Uint8Array.from(Buffer.from(n.toString(16).padStart(64, "0"), "hex"));
-  return to58(bytes) === text ? bytes : null;
-}
-/** "0.25" to lamports, exactly. */
-function lamportsOf(sol) {
-  const m = /^(\d{1,9})(?:\.(\d{1,9}))?$/.exec(String(sol).trim());
-  const n = m ? BigInt(m[1]) * 1_000_000_000n + BigInt((m[2] ?? "").padEnd(9, "0")) : 0n;
-  if (n <= 0n) throw new Error("The amount has to be a number of SOL above 0, like 0.05.");
-  return n;
-}
-const inSol = (n) => { const s = String(n).padStart(10, "0"); return `${s.slice(0, -9)}.${s.slice(-9)}`.replace(/\.?0+$/, "") + " SOL"; };
-
-async function keyOf() {
-  if (!existsSync(FILE)) throw new Error(`There's no key in ${FILE}. Run \`node agent.mjs key\` first.`);
-  const all = Uint8Array.from(JSON.parse(readFileSync(FILE, "utf8")));
-  const secret = await crypto.subtle.importKey("pkcs8", Uint8Array.from([48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32, ...all.slice(0, 32)]), "Ed25519", false, ["sign"]);
-  return { address: all.slice(32), sign: async (m) => new Uint8Array(await crypto.subtle.sign("Ed25519", secret, m)) };
-}
-async function makeKey() {
-  if (!existsSync(FILE)) {
-    const pair = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]);
-    const seed = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey)).slice(-32), address = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
-    mkdirSync(dirname(FILE), { recursive: true, mode: 0o700 });
-    writeFileSync(FILE, JSON.stringify([...seed, ...address]), { mode: 0o600, flag: "wx" }); chmodSync(FILE, 0o600);
-  }
-  return to58((await keyOf()).address);
-}
-
-async function rpc(method, ...params) {
-  const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(20_000) });
-  const j = await r.json();
-  if (j.error) throw Object.assign(new Error(j.error.message), { code: j.error.code, data: j.error.data });
-  return j.result;
-}
+const FILE = process.env.AGENT_KEY || join(homedir(), ".config", "rat-allowance", "agent.json"), FEE = 5000;
 /** What the allowance is now. */
 async function look(at, me) {
   const [{ value: [a, clock, wallet] }, least] = await Promise.all([rpc("getMultipleAccounts", [at, "SysvarC1ock11111111111111111111111111111111", to58(me)], { encoding: "base64", commitment: "confirmed" }), rpc("getMinimumBalanceForRentExemption", 89)]);
@@ -92,7 +51,7 @@ const TOOLS = [
 ];
 let line = Promise.resolve();   // one payment at a time
 async function use(name, args) {
-  const at = process.env.ALLOWANCE, key = await keyOf();
+  const at = process.env.ALLOWANCE, key = await keyOf(FILE, "agent");
   if (!from58(at)) throw new Error("ALLOWANCE has to be the address of the allowance.");
   if (name === "allowance") {
     const a = await look(at, key.address);
@@ -117,4 +76,4 @@ function serve() {
     catch (e) { say({ id: m.id, result: { content: [{ type: "text", text: e.message }], isError: true } }); }
   });
 }
-if (process.argv[2] === "key") console.log(await makeKey()); else serve();
+if (process.argv[2] === "key") console.log(await makeKey(FILE)); else serve();

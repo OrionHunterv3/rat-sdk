@@ -244,6 +244,13 @@ for file in ["page.js", "count.js"]:
     shutil.copy(here / "hungry" / file, out / "hungry" / file)
 shutil.copy(here / "hungry-card.png", out / "hungry" / "card.png")
 
+# Rob an AI agent's allowance
+(out / "allowance").mkdir()
+(out / "allowance" / "index.html").write_text((here / "allowance.html").read_text().replace("{{STYLE}}", style))
+for file in ["page.js", "rob.js"]:
+    shutil.copy(here / "allowance" / file, out / "allowance" / file)
+shutil.copy(here / "allowance-card.png", out / "allowance" / "card.png")
+
 # Rat Run, the game
 (out / "run").mkdir()
 (out / "run" / "index.html").write_text((here / "run.html").read_text().replace("{{STYLE}}", style))
