@@ -267,7 +267,7 @@ shutil.copy(here / "run-card.png", out / "run" / "card.png")
 # The pit, where snakes in Solana assembly fight
 (out / "pit").mkdir()
 (out / "pit" / "index.html").write_text((here / "pit.html").read_text().replace("{{STYLE}}", style).replace("{{PROOF}}", (here / "pit" / "proof.html").read_text()))
-for file in ["page.js", "scene.js", "model.js", "config.json"]:
+for file in ["page.js", "scene.js", "model.js", "compile.js", "config.json"]:
     shutil.copy(here / "pit" / file, out / "pit" / file)
 shutil.copy(here / "pit-card.png", out / "pit" / "card.png")
 
