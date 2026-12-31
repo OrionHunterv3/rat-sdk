@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Pit: write a snake in Solana assembly</title>
+<meta name="description" content="Write a snake in a few lines of Solana assembly. Our Solana program runs it against the champion, instruction by instruction, and the winner stays.">
+<meta property="og:title" content="The Pit: write a snake in Solana assembly">
+<meta property="og:description" content="Two snakes, one pit. A Solana program runs both, and the winner stays.">
+<meta property="og:url" content="https://ratsdk.fun/pit/">
+<meta property="og:image" content="https://ratsdk.fun/pit/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "dark" ? "dark" : "light" } catch { document.documentElement.dataset.theme = "light" }</script>
+{{STYLE}}
+<style>
+@font-face { font-family: Figtree; src: url(../run/lib/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap }
+:root { --mine: #de4826; --king: #228b60; --main: #d5330d }
+body { font-family: Figtree, system-ui, sans-serif }
+nav, main { max-width: 1240px }
+main { padding-top: 34px }
+h1 { margin: 0; color: var(--strong); font-size: clamp(34px, 4.6vw, 60px); line-height: 1.02; letter-spacing: -.04em; font-weight: 700; text-wrap: balance }
+.lead { max-width: 660px; margin: 14px 0 26px; font-size: 18px; text-wrap: pretty }
+.ring { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); gap: 28px; align-items: stretch }
+.pit { position: relative; display: flex; flex-direction: column; min-width: 0 }
+.who { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 14px }
+.who div { min-width: 0 }
+.who div:last-child { text-align: right }
+.who b { display: block; overflow: hidden; color: var(--strong); font-size: 17px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap }
+.who b::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; background: var(--c) }
+.who small { display: block; font-variant-numeric: tabular-nums }
+.who .k { --c: var(--king) } .who .m { --c: var(--mine) }
+#turn { color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap }
+#turn strong { display: block; font-size: 24px; font-weight: 700; line-height: 1.1 }
+#stage { display: block; width: 100%; aspect-ratio: 1.2; max-height: calc(100vh - 372px); min-height: 380px; margin: 6px 0 }
+#result { position: absolute; left: 50%; top: 44%; padding: 13px 24px; border-radius: 16px; background: var(--back); box-shadow: 0 14px 44px #0003, 0 0 0 1px var(--line); color: var(--strong); font-size: 22px; font-weight: 700; letter-spacing: -.02em; text-align: center; white-space: nowrap; opacity: 0; transform: translate(-50%, -30%) scale(.94); transition: opacity .2s, transform .35s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none }
+#result.on { opacity: 1; transform: translate(-50%, -50%) }
+#result small { display: block; font-weight: 450; letter-spacing: 0 }
+.play { display: flex; align-items: center; gap: 10px }
+#seek { flex: 1; min-width: 0; accent-color: var(--main) }
+.b { padding: 9px 16px; border: 1px solid var(--line); border-radius: 11px; background: var(--back); color: var(--strong); font-size: 15px; font-weight: 600; transition: border-color .15s, background .15s, transform .1s }
+.b:hover { border-color: var(--soft) } .b:active { transform: scale(.98) } .b[disabled] { opacity: .55; cursor: default }
+.b.go { border-color: var(--main); background: var(--main); color: #fff } .b.go:hover { background: #bd2c0a }
+.play .b { padding: 7px 13px; font-size: 14px }
+.desk { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden }
+.tabs { display: flex; gap: 4px; padding: 8px; border-bottom: 1px solid var(--line); overflow-x: auto }
+.tabs button { flex: none; padding: 6px 12px; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 14px; font-weight: 600 }
+.tabs button[aria-pressed=true] { background: var(--shade); color: var(--strong) }
+.edit { position: relative; flex: 1; min-height: 340px; background: var(--back) }
+.edit textarea, .edit pre { position: absolute; inset: 0; margin: 0; padding: 12px 14px 12px 50px; border: 0; font: 13px/20px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; tab-size: 2; overflow: auto }
+.edit textarea { width: 100%; height: 100%; outline: 0; resize: none; background: none; color: var(--strong); caret-color: var(--mine) }
+.edit pre { overflow: hidden; color: transparent; pointer-events: none }
+.edit pre span { display: block; height: 20px; margin: 0 -14px 0 -50px; padding-left: 14px; color: var(--soft); opacity: .7 }
+.edit pre span.ran { background: color-mix(in srgb, var(--mine) 13%, transparent); opacity: 1 }
+.edit pre span.bad { background: color-mix(in srgb, var(--mine) 26%, transparent); color: var(--strong); opacity: 1 }
+.edit:focus-within { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mine) 35%, transparent) }
+.foot { padding: 12px 14px 14px; border-top: 1px solid var(--line) }
+#note { min-height: 22px; margin: 0 0 10px; font-size: 14px; line-height: 22px } #note.bad, #chain.bad { color: var(--red) }
+.acts { display: flex; flex-wrap: wrap; gap: 8px } .acts .go { flex: 1 1 170px }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 72px }
+h2 { margin: 72px 0 12px; color: var(--strong); font-size: clamp(25px, 3vw, 36px); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; text-wrap: balance }
+.facts h3 { margin: 0 0 6px; color: var(--strong); font-size: 18px; font-weight: 650; letter-spacing: -.01em } .facts p { margin: 0 }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start } .two h2 { margin-top: 72px }
+.two > div { min-width: 0 }
+.card { margin-top: 18px; padding: 20px 22px; border: 1px solid var(--line); border-radius: 16px }
+.card dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 0 0 16px } .card dt { color: var(--soft) } .card dd { margin: 0; color: var(--strong); font-weight: 550; text-align: right; font-variant-numeric: tabular-nums }
+#chain { margin: 12px 0 0; font-size: 15px }
+pre.lean { margin: 18px 0 0; padding: 18px 20px; border-radius: 16px; background: var(--shade); color: var(--strong); font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto }
+.see td, .see th { padding: 8px 0 8px 14px; text-align: left; white-space: normal } .see td:first-child { padding-left: 0; color: var(--strong); font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap }
+code { padding: 1px 5px; border-radius: 5px; background: var(--shade); color: var(--strong); font: .88em ui-monospace, SFMono-Regular, Menlo, monospace }
+@media (max-width: 940px) { .ring, .two { grid-template-columns: minmax(0, 1fr) } .two { gap: 0 } .facts { grid-template-columns: 1fr; gap: 24px; margin-top: 48px } main { padding-top: 22px } .edit { min-height: 300px } #stage { aspect-ratio: 1.12; min-height: 0; max-height: none } .far { display: none } h2, .two h2 { margin-top: 52px } nav, main { padding-left: 16px; padding-right: 16px } .edit textarea { font-size: 16px; line-height: 20px } .who b { font-size: 15px } #result { font-size: 18px } }
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="../run/">rat run</a>
+<a href="https://github.com/fwmu/rat-sdk/tree/main/duel">source</a>
+<a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<h1>Write a snake in Solana assembly.</h1>
+<p class="lead">Two snakes, one pit. A program on Solana runs both of them, instruction by instruction, and the winner stays. Can yours beat the champion?</p>
+<div class="ring">
+<section class="pit" aria-label="The fight">
+<div class="who"><div class="k"><b id="king">House snake</b><small id="king-is"></small></div><div id="turn"></div><div class="m"><b id="mine">Your snake</b><small id="mine-is"></small></div></div>
+<canvas id="stage" role="img" aria-label="Two snakes fighting in a pit"></canvas>
+<div id="result" role="status"></div>
+<div class="play"><button type="button" class="b" id="pause">Pause</button><input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="Turn"><button type="button" class="b" id="speed" aria-label="Speed">1x</button></div>
+</section>
+<section class="desk" aria-label="Your snake">
+<div class="tabs" id="tabs"></div>
+<div class="edit"><pre id="marks" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Your snake, in Solana assembly"></textarea></div>
+<div class="foot"><p id="note" role="status"></p>
+<div class="acts"><button type="button" class="b go" id="fight">Fight the champion</button><button type="button" class="b" id="many">Try 200 fights</button><button type="button" class="b" id="send">Send it to Solana</button></div>
+<p id="chain" role="status"></p></div>
+</section>
+</div>
+<div class="facts">
+<div><h3>Your snake is a Solana program</h3><p>1 to 100 instructions, in the same bytes that Solana runs. Each turn it looks at the board and answers left, straight on or right.</p></div>
+<div><h3>A small Solana inside Solana</h3><p>Our program runs both snakes itself. A snake that crashes, loops or cheats can’t stop the fight. It just goes straight on.</p></div>
+<div><h3>Nobody picks the luck</h3><p>Where the cheese lands comes from a Solana block made after you sent your snake in. The page replays every fight from the chain.</p></div>
+</div>
+<div class="two">
+<div><h2>The champion</h2><div class="card"><dl id="stats"><dt>In the pit now</dt><dd>…</dd></dl><button type="button" class="b" id="last">Watch the last fight</button></div>
+<p>It runs on devnet, Solana’s test network, so it’s free. The page makes a key in your browser and gets it test SOL.</p></div>
+<div>{{PROOF}}</div>
+</div>
+<div class="two">
+<div><h2>What your snake sees</h2>
+<table class="see"><tbody>
+<tr><td>r1 + 0, 1, 2</td><td>1 if left, straight on, right is free</td></tr>
+<tr><td>r1 + 3, 4, 5</td><td>steps to the cheese from there, 255 if it’s blocked</td></tr>
+<tr><td>r1 + 6, 7, 8</td><td>how many free cells are around it</td></tr>
+<tr><td>r1 + 9, 10, 11</td><td>your head, your way (0 is up, then clockwise), your length</td></tr>
+<tr><td>r1 + 12, 13, 14</td><td>the same for the other snake</td></tr>
+<tr><td>r1 + 15, 16, 17</td><td>the cheese, how far the walls are in, the turn</td></tr>
+<tr><td>r1 + 18, 19</td><td>turns until the walls move, and which snake you are, 1 or 2</td></tr>
+<tr><td>r1 + 32 …</td><td>the board, 16 by 16: 0 is free, 255 is wall</td></tr>
+</tbody></table></div>
+<div><h2>The rules</h2>
+<ul><li>Put 0, 1 or 2 in <code>r0</code> and <code>exit</code>: left, straight on, right.</li><li>Cheese makes you one longer. 24 turns without any make you one shorter.</li><li>From turn 40 the walls come in, every 12 turns.</li><li>Crash and you lose. If both crash, or after 112 turns, the longer one wins. A draw keeps the champion.</li><li>You have 10,000 instructions for the whole fight. After that, your snake only goes straight on.</li><li>You can use <code>mov64 add64 sub64 mul64 and64 or64 xor64 lsh64 rsh64</code>, <code>ja jeq jne jgt jge jlt jle jset</code>, <code>ldxb stxb</code> and <code>exit</code>, and 256 bytes of your own below <code>r10</code>.</li></ul></div>
+</div>
+</main>
+<script src="../theme.js"></script>
+<script type="module" src="page.js"></script>
+</body>
+</html>

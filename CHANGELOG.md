@@ -18,6 +18,10 @@ For programs that use many accounts, such as ones that swap through Jupiter. [ho
 - The launchpad says that its fee account needs SOL before the first small trade, and a test shows it. Found by [esp-qa](https://github.com/fwmu/rat-sdk/issues/19).
 - The check of the vault's bytes against Solana uses today's rent, and tries balances on both sides of the minimum. Found by [awfyfatahillah12](https://github.com/fwmu/rat-sdk/issues/18).
 
+## The pit, 31 December 2026
+
+- [The pit](https://ratsdk.fun/pit/): write a snake in Solana assembly, and a program on devnet runs it against the champion. The house snake's assembly comes from Lean, with a proof that it takes a free way whenever there is one.
+
 ## Rat Run, 31 December 2026
 
 The page and the test SOL are live. The program is on devnet, and mainnet gets it with the next upgrade.

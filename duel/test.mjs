@@ -84,3 +84,8 @@ test("the assembler", () => {
   for (const [t, why] of [["mov64 r0", /line 1.*takes 2/], ["mov64 r0, 1\nfly r1", /line 2.*fly/], ["ja home", /home/], ["mov64 r11, 1", /r11/], ["ldxb r1, r2", /memory/], ["a: exit\na: exit", /twice/], ["", /no instructions/], ["exit\n".repeat(101), /100/], ["mov64 r1, 99999999999", /too big/]]) assert.throws(() => assemble(t), why);
   assert.deepEqual([...assemble("ldxb r2, [r1 + 3]\nexit")], [0x71, 0x12, 3, 0, 0, 0, 0, 0, 0x95, 0, 0, 0, 0, 0, 0, 0]);
 });
+test("the page has the same rules and the same house snake", () => {
+  assert.equal(readFileSync("../site/pit/model.js", "utf8"), readFileSync("model.mjs", "utf8"));
+  const page = readFileSync("../site/pit/page.js", "utf8"), house = page.match(/const HOUSE = assemble\((.*)\);\n/)[1];
+  assert.deepEqual(new Function("assemble", `return assemble(${house})`)(assemble), assemble(readFileSync("house.s", "utf8")));
+});

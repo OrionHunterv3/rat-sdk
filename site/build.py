@@ -264,6 +264,13 @@ for file in ["page.js", "draw.js", "model.js", "chain.js", "wallet.js", "config.
 shutil.copytree(here / "run" / "lib", out / "run" / "lib")
 shutil.copy(here / "run-card.png", out / "run" / "card.png")
 
+# The pit, where snakes in Solana assembly fight
+(out / "pit").mkdir()
+(out / "pit" / "index.html").write_text((here / "pit.html").read_text().replace("{{STYLE}}", style).replace("{{PROOF}}", (here / "pit" / "proof.html").read_text()))
+for file in ["page.js", "scene.js", "model.js", "config.json"]:
+    shutil.copy(here / "pit" / file, out / "pit" / file)
+shutil.copy(here / "pit-card.png", out / "pit" / "card.png")
+
 # How hopSOL was moved, and the command that checked it.
 (out / "twin").mkdir()
 (out / "twin" / "index.html").write_text((here / "twin.html").read_text().replace("{{STYLE}}", style))

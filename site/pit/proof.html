@@ -1,0 +1,7 @@
+<h2>The champion we start with can’t be fooled</h2>
+<p>Lean wrote the house snake’s 33 instructions, and proved this about them: <strong>if any way is free, it takes a free one</strong>. For every board there can be.</p>
+<pre class="lean">theorem never_into_a_wall (seen : Nat → BitVec 8) (more : Nat)
+    (h : seen 0 ≠ 0 ∨ seen 1 ≠ 0 ∨ seen 2 ≠ 0) :
+    ∃ way, way &lt; 3 ∧ seen way ≠ 0 ∧
+      run snake seen (more + 33) 0 {} = some (BitVec.ofNat 64 way)</pre>
+<p>You can still beat it: box it in, or be longer. The proof is about the snake. The program that runs the fight is tested, not proven. <a href="https://github.com/fwmu/rat-sdk/tree/main/duel/lean">Read the proof</a></p>
