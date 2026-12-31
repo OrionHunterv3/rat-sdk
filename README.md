@@ -20,9 +20,6 @@ npm test                        # builds it and runs it in LiteSVM
 
 Push it to GitHub, and Rattle's compiler checks its rules there for every possible input. Break a rule, and the check turns red.
 
-> [!WARNING]
-> Experimental and unaudited. Some of it is proven and some is only tested, and [the docs say which is which](docs/proofs.md). Don't use it with real funds.
-
 ## Why
 
 | | |
