@@ -216,6 +216,8 @@ assert "{{" not in agent
 (out / "learn" / "agent.md").write_text(agent)
 (out / "llms.txt").write_text("# rat-sdk\n\n> A small library for writing Solana programs in Rattle, a language that can prove code. Experimental and unaudited.\n\n- [Write a program](https://ratsdk.fun/learn/agent.md): the rules, every function, and a whole program with its tests\n- [Source](https://github.com/fwmu/rat-sdk)\n")
 
+(out / "404.html").write_text((here / "404.html").read_text().replace("{{STYLE}}", style))
+
 # How hopSOL was moved, and the command that checked it.
 (out / "twin").mkdir()
 (out / "twin" / "index.html").write_text((here / "twin.html").read_text().replace("{{STYLE}}", style))
