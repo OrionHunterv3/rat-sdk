@@ -318,15 +318,15 @@ shutil.copy(here / "bounty-card.png", out / "bounty" / "card.png")
 if built.is_dir():
     assert hashlib.sha256((built / "vault_rat.so").read_bytes()).hexdigest() == "4d9a05be15e72d6ac8c61e81c782ec082c3ea19c4c47711fc8cefe70a501584b", "the vault isn't the one in the bounty any more"
 
-# Browsers keep a script for hours. Its address changes with what's in it, so a page never runs with an old one.
+# Browsers and Cloudflare keep a script for hours. Each version gets a file name of its own, so a page never runs with an old one.
 stamped = {}
 def stamp(file):
-    """Puts the version of each script that `file` loads in its address, and returns the version of `file`."""
+    """Copies a script, and those it loads, to a name with its version in it, and returns that name."""
     if file not in stamped:
-        code = re.sub(r"""((?:from |import\()["'])(\.[^"'?]+\.js)(["'])""", lambda m: f"{m[1]}{m[2]}?v={stamp((file.parent / m[2]).resolve())}{m[3]}", file.read_text())
-        file.write_text(code)
-        stamped[file] = hashlib.sha256(code.encode()).hexdigest()[:10]
+        code = re.sub(r"""((?:from |import\()["'])(\.[^"'?]*/)([^"'?/]+\.js)(["'])""", lambda m: f"{m[1]}{m[2]}{stamp((file.parent / m[2] / m[3]).resolve())}{m[4]}", file.read_text())
+        stamped[file] = f"{file.stem}.{hashlib.sha256(code.encode()).hexdigest()[:10]}.js"
+        file.with_name(stamped[file]).write_text(code)
     return stamped[file]
 for page in out.resolve().rglob("*.html"):
     text = page.read_text()
-    page.write_text(re.sub(r'(<script\b[^>]*\bsrc=")([^":?]+\.js)(")', lambda m: f"{m[1]}{m[2]}?v={stamp((page.parent / m[2]).resolve())}{m[3]}", text))
+    page.write_text(re.sub(r'(<script\b[^>]*\bsrc=")([^":?]*/)?([^":?/]+\.js)(")', lambda m: f"{m[1]}{m[2] or ''}{stamp((page.parent / (m[2] or '') / m[3]).resolve())}{m[4]}", text))
