@@ -15,7 +15,7 @@ function draw(busy) {
   line.prepend(has);
   box.replaceChildren(line, ...purse.has < 20_000_000 ? [get] : []);
   if (at) box.append(make("a", `Wallet ${brief(at)}`, { href: seen(at), target: "_blank", rel: "noopener", title: "This wallet lives in this browser and is only for test SOL" }));
-  if (note) box.append(make("span", note, { role: "status" }));
+  if (note) box.append(make("span", note, { role: "status" }), make("a", "Solana’s own faucet gives more", { href: "https://faucet.solana.com", target: "_blank", rel: "noopener" }), make("button", "Copy my address", { type: "button", className: "a", onclick: e => navigator.clipboard.writeText(mine()).then(() => { e.target.textContent = "Copied" }, () => {}) }));
 }
 async function more() {
   note = ""; draw(true);

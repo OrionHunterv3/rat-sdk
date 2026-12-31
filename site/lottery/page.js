@@ -44,10 +44,11 @@ function show() {
 }
 async function look() {
   const asked = at, a = await account(asked); if (asked !== at) return; const l = a && read(a);
-  if (!l) { now = null; $("which").textContent = "This lottery is closed"; $("buying").hidden = $("draw").hidden = true; $("pot").textContent = "0"; return }
+  if (!l) { now = null; $("maker")?.remove(); $("folk").replaceChildren(); bowl.fill([], true); $("which").textContent = "This lottery is closed"; $("buying").hidden = $("draw").hidden = true; $("pot").textContent = "0"; return }
   // An answer from a node that is behind doesn't take the page back.
   if (now?.at === l.at && (l.round < now.round || (l.round === now.round && l.tickets < now.tickets))) return;
-  now = l; show();
+  // Somebody else sent the draw: everyone who is watching sees it too.
+  const drawn = now?.at === l.at && l.round === now.round + 1 && !showing; now = l; if (drawn) { showing = true; won(null).catch(() => { showing = false }) } show();
 }
 async function run(work) {
   if (busy) return; busy = true; for (const b of ["enter", "draw", "less", "more"]) $(b).disabled = true; say("One moment…");
@@ -63,7 +64,7 @@ $("enter").onclick = () => run(async k => {
 async function finish(k) {
   const lottery = from58(at), round = now.round; showing = true; bowl.spin(true);
   await need(k, 350_000, say);
-  for (let i = 0; !now.closed; i++) { say("Closing the sales…"); try { await send(k, [{ program: PROGRAM, accounts: [W(lottery)], data: [2] }]) } catch (e) { if (code(e) === 15 && i < 8) { skew = Math.min(30, skew + 3); await pause(3000); continue } if (code(e) !== 14) throw e } await look(); if (now.round !== round) return won(null) }
+  for (let i = 0; !now.closed; i++) { say("Closing the sales…"); try { await send(k, [{ program: PROGRAM, accounts: [W(lottery)], data: [2] }]) } catch (e) { if (code(e) === 15) { await look(); if (now.round !== round) return won(null) } if (code(e) === 15 && i < 8) { skew = Math.min(30, skew + 3); await pause(3000); continue } if (code(e) !== 14) throw e } await look(); if (now.round !== round) return won(null) }
   say("Waiting for the block that picks the winner…"); let who = null;
   for (let i = 0; i < 25 && !who; i++) {
     const a = await account(HASHES), n = luck(a.data, now.closed);
