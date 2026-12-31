@@ -12,7 +12,7 @@ const MOVES = {
   many: { label: "50 payments at once", make: () => Array.from({ length: 50 }, () => pay(now.most)) },
   raise: { label: "Raise the limit", make: () => [set(now.inside, BY.agent), pay(now.inside)] },
   close: { label: "Close the account", make: () => [close(BY.agent)] },
-  mask: { label: "Say you’re the owner", make: () => [set(now.inside, BY.owner), pay(now.inside)] },
+  mask: { label: "Say you’re the owner", make: () => [set(now.inside, BY.owner), pay(now.inside)], alone: true },
   huge: { label: "Break the maths", make: () => [pay(2n ** 64n - 1n)] },
 };
 function show() {
@@ -33,9 +33,16 @@ function say(kind, head, text, r) {
 async function run(move, key) {
   if (busy || !now) return;
   busy = true; document.body.classList.add("busy"); say("wait", "Asking Solana…", "Running it on the real program.");
+  let r;
   try {
     // What you took before counts towards the same day, so it goes first in the same transaction.
-    const before = [...taken.map((n) => pay(n)), ...stopped ? [set(0n, BY.owner)] : []], r = await ask([...before, ...move.make()], stopped);
+    // Once the owner stops the key they sign that too, so a thief who says they're the owner has to try it in a transaction of its own.
+    const sum = stolen(), before = [...sum ? [pay(sum)] : [], ...stopped && !move.alone ? [set(0n, BY.owner)] : []];
+    r = await ask([...before, ...move.make()], stopped && !move.alone);
+  } catch (e) {
+    say("oops", "Couldn’t reach Solana", e.message === "busy" ? "The test network is busy. Try again in a few seconds." : "The test network didn’t answer. Try again in a few seconds.");
+  }
+  if (r) {
     if (key) tried.add(key);
     if (r.ok) {
       const gets = move.gets?.() ?? 0n; if (gets) taken.push(gets);
@@ -46,7 +53,7 @@ async function run(move, key) {
       say("no", "Solana said no", stopped && code === DAY_LIMIT ? "The owner stopped this key." : key === "many" && code === DAY_LIMIT ? "Together they’re over today’s limit, so none of them count." : key === "huge" && code === DAY_LIMIT ? "18 quintillion lamports is over today’s limit too." : WHY[code] ?? `It failed: ${r.code}`, r);
       Scene.rob(false);
     }
-  } catch (e) { say("oops", "Couldn’t reach Solana", e.message === "busy" ? "The test network is busy. Try again in a few seconds." : "Check your connection and try again."); }
+  }
   busy = false; document.body.classList.remove("busy"); show();
 }
 for (const [k, m] of Object.entries(MOVES)) {
@@ -56,7 +63,6 @@ $("own").onsubmit = (e) => {
   e.preventDefault();
   const m = /^(\d{0,9})(?:[.,](\d{1,9}))?$/.exec($("sum").value.trim()), n = m ? BigInt(m[1] || 0) * SOL + BigInt((m[2] ?? "").padEnd(9, "0")) : 0n;
   if (n <= 0n) { say("oops", "How much?", "Type a number of SOL, like 0.005."); return; }
-  if (taken.length >= 40) { say("oops", "That’s a lot of payments", "Start again to try more."); return; }
   run({ make: () => [pay(n)], gets: () => n });
 };
 $("stop").onclick = () => { stopped = !stopped; $("stop").textContent = stopped ? "Let it spend again" : "Stop the key"; if (stopped) say("yes", "You’re the owner now", "The limit is 0. Try to rob it again."); else say("wait", "The key works again", "The limit is back."); };

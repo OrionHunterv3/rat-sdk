@@ -4,11 +4,15 @@ export const RPC = "https://api.devnet.solana.com";
 export const PROGRAM = "Eao9Us6zWtFNVtSSRj6Jh2DzaztFPsMEcxAS3MftA6qW", ALLOWANCE = "HLBUN5RnUELCnFq8KFemUhydHqXkACxx6VYq1Pno5piW", OWNER = "5fE3kynUH3xSyAivBZeXbhkyKN2WJnYZtVzX8tiQKpT3", AGENT = "CKuKFHKQogvHTg3yXGFxPjbeEUr5N9TorT5bg9P2sDsG", THIEF = "7MdJEuMvBKBo5DFynXzYy4AHCt8ZPFVZNmrmuPpMJDSx";
 const CLOCK = "SysvarC1ock11111111111111111111111111111111", keys = Object.fromEntries(Object.entries({ PROGRAM, ALLOWANCE, OWNER, AGENT, THIEF }).map(([k, v]) => [k, from58(v)]));
 
+/** One request. When the network is busy or doesn't answer, it waits a little and asks again, twice. */
 async function rpc(method, ...params) {
+  for (let i = 0; ; i++) try { return await once(method, params); } catch (e) { if (i === 2 || e.final) throw e; await new Promise((go) => setTimeout(go, 1500 + 2500 * i)); }
+}
+async function once(method, params) {
   const r = await fetch(RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(20000) });
   if (r.status === 429) throw new Error("busy");
   const j = await r.json();
-  if (j.error) throw new Error(j.error.message);
+  if (j.error) throw Object.assign(new Error(j.error.message), { final: true });
   return j.result;
 }
 const u64 = (n) => { const b = new Uint8Array(8); new DataView(b.buffer).setBigUint64(0, n, true); return b; };

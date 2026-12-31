@@ -312,3 +312,16 @@ shutil.copy(here / "bounty-page.js", out / "bounty" / "page.js")
 shutil.copy(here / "bounty-card.png", out / "bounty" / "card.png")
 if built.is_dir():
     assert hashlib.sha256((built / "vault_rat.so").read_bytes()).hexdigest() == "4d9a05be15e72d6ac8c61e81c782ec082c3ea19c4c47711fc8cefe70a501584b", "the vault isn't the one in the bounty any more"
+
+# Browsers keep a script for hours. Its address changes with what's in it, so a page never runs with an old one.
+stamped = {}
+def stamp(file):
+    """Puts the version of each script that `file` loads in its address, and returns the version of `file`."""
+    if file not in stamped:
+        code = re.sub(r"""((?:from |import\()["'])(\.[^"'?]+\.js)(["'])""", lambda m: f"{m[1]}{m[2]}?v={stamp((file.parent / m[2]).resolve())}{m[3]}", file.read_text())
+        file.write_text(code)
+        stamped[file] = hashlib.sha256(code.encode()).hexdigest()[:10]
+    return stamped[file]
+for page in out.resolve().rglob("*.html"):
+    text = page.read_text()
+    page.write_text(re.sub(r'(<script\b[^>]*\bsrc=")([^":?]+\.js)(")', lambda m: f"{m[1]}{m[2]}?v={stamp((page.parent / m[2]).resolve())}{m[3]}", text))
