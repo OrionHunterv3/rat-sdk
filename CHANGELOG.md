@@ -18,6 +18,16 @@ For programs that use many accounts, such as ones that swap through Jupiter. [ho
 - The launchpad says that its fee account needs SOL before the first small trade, and a test shows it. Found by [esp-qa](https://github.com/fwmu/rat-sdk/issues/19).
 - The check of the vault's bytes against Solana uses today's rent, and tries balances on both sides of the minimum. Found by [awfyfatahillah12](https://github.com/fwmu/rat-sdk/issues/18).
 
+## Rat Run, 31 December 2026
+
+The page and the test SOL are live. The program is on devnet, and mainnet gets it with the next upgrade.
+
+- A day's list is final at 00:00 UTC. A run that arrives later still counts for the player and for the best of all time. Found by [alwanali22](https://github.com/fwmu/rat-sdk/issues/21).
+- The program refuses runs of more than 3,600 rows. Found by [alwanali22](https://github.com/fwmu/rat-sdk/issues/22).
+- Transfers to a player's record can't hide their best run from Watch. Found by [alwanali22](https://github.com/fwmu/rat-sdk/issues/23).
+- Everyone gets the same amount of test SOL, and asking many times at once gives it once. Found by [alwanali22](https://github.com/fwmu/rat-sdk/issues/24).
+- The page sends what a wallet gives back only if it is your run, a fee and the wallet's own guard, with nothing else in it. Found by [alwanali22](https://github.com/fwmu/rat-sdk/issues/25).
+
 ## The npm package 0.6.0, 31 December 2026
 
 - `npx rat-sdk new my-safe --with limit,heir` makes a whole safe for SOL with the rules you pick: the program, its tests and its proofs. There are 15 of them, and CI builds and tests every one.
