@@ -61,18 +61,42 @@ async function look() {
   if (clock) skew = Number(new DataView(bytes(clock).buffer).getBigInt64(32, true)) - Date.now() / 1000;
   board = ours(b) ? lists(bytes(b)) : { day: 0, today: [], ever: [] }; board.there = !!ours(b); board.mine = ours(rec) ? record(bytes(rec)) : null;
   if (me) { lamports = wallet?.lamports ?? 0; $("balance").textContent = `${inSol(lamports)} SOL`; named() }
-  showlist(); marks();
+  crowd[on] = on === "mainnet" ? fromBoard(board, on) : crowd[on] ?? fromBoard(board, on);
+  showlist(); marks(); quietly(everyone);
 }
+const MOST_SHOWN = 20, crowd = {};
+const fromBoard = (b, on) => ({ today: b.day === today() ? b.today.map(p => ({ ...p, on })) : [], ever: b.ever.map(p => ({ ...p, on })) });
+/** Mainnet's list has its ten best. Of the free players it takes all, from their own records. */
+async function everyone() {
+  await Promise.all([
+    net === "mainnet" || quietly(async () => {
+      const { value } = await rpc("mainnet", "getAccountInfo", to58(await own(program("mainnet"), text("board"))), { encoding: "base64", commitment: "confirmed" });
+      if (value?.owner === to58(program("mainnet"))) crowd.mainnet = fromBoard(lists(from64(value.data[0])), "mainnet"), showlist();
+    }),
+    quietly(async () => {
+      let all;
+      for (let i = 0; i < 3 && !all; i++) { if (i) await pause(2500 * i); try { all = await rpc("devnet", "getProgramAccounts", to58(program("devnet")), { encoding: "base64", commitment: "confirmed", filters: [{ dataSize: 73 }] }) } catch {} }
+      if (!all) {   // too many questions for one server: the ten best are in one account
+        const { value } = await rpc("devnet", "getAccountInfo", to58(await own(program("devnet"), text("board"))), { encoding: "base64", commitment: "confirmed" });
+        crowd.devnet ??= fromBoard(lists(from64(value.data[0])), "devnet"); return;
+      }
+      all = all.map(({ account }) => from64(account.data[0])).filter(d => d[0] === 1).map(d => ({ who: d.slice(1, 33), ...record(d) }));
+      crowd.devnet = { today: all.filter(p => p.day === today() && p.today).map(p => ({ who: p.who, score: p.today, on: "devnet" })), ever: all.filter(p => p.best).map(p => ({ who: p.who, score: p.best, on: "devnet" })) };
+    }),
+  ]);
+  showlist();
+}
+const ranked = which => [...crowd.mainnet?.[which] ?? [], ...crowd.devnet?.[which] ?? []].sort((a, b) => b.score - a.score);
 function showlist() {
   if (!board) return;
-  const rows = list === "today" ? board.day === today() ? board.today : [] : board.ever;
-  $("about").textContent = `${net === "devnet" ? "Free runs. Runs on Solana mainnet have their own list." : "Runs on Solana mainnet. Free runs have their own list."} A new day starts at 00:00 UTC.`;
+  const rows = ranked(list).slice(0, MOST_SHOWN);
+  $("about").textContent = "Runs on Solana mainnet and free runs, together. A new day starts at 00:00 UTC.";
   $("none").hidden = !!rows.length; $("none").textContent = list === "today" ? "Nobody has run today. Be the first." : "No scores yet. Be the first.";
   $("list").replaceChildren(...rows.map((p, i) => {
     const li = document.createElement("li"), n = document.createElement("i"), who = document.createElement("span"), score = document.createElement("b"), go = document.createElement("button"), address = to58(p.who);
     n.textContent = i + 1; n.className = `at${i + 1}`; score.textContent = many(p.score); go.type = "button"; go.textContent = "Watch";
     if (me && same(p.who, me)) { li.className = "you"; who.textContent = "You" } else { const c = document.createElement("code"); c.textContent = brief(address); c.title = address; who.append(c) }
-    go.setAttribute("aria-label", `Watch the run in place ${i + 1}`); go.onclick = () => watch(p.who, p.score, list === "today" ? board.day : null);
+    go.setAttribute("aria-label", `Watch the run in place ${i + 1}`); go.onclick = () => watch(p.who, p.score, list === "today" ? today() : null, p.on);
     li.append(n, who, score, go); return li;
   }));
 }
@@ -212,7 +236,8 @@ $("put").onclick = async () => {
     else if (end === "unknown") tell("I lost the connection. It may still have counted:", true, see);
     else {
       localStorage.removeItem("run-kept"); ready = null; await pause(400); await quietly(look);
-      const place = board.day === run.day ? board.today.findIndex(p => same(p.who, me)) : -1;
+      await quietly(everyone);
+      const place = run.day === today() ? ranked("today").findIndex(p => p.on === on && same(p.who, me)) : -1;
       tell(`Solana counted ${many(run.score)}${run.score > was ? ", your best yet!" : "."}${place >= 0 ? ` You’re number ${place + 1} today.` : ""}`, false, see, ["Post it", `https://x.com/intent/post?${new URLSearchParams({ text: `${many(run.score)} on rat run. solana replayed every move, so it’s real`, url: "https://ratsdk.fun/run/" + (on === "mainnet" ? "#" + to58(me) : "") })}`]);
       note([[523, 0], [659, .09], [784, .18], [1046, .27], [1318, .36]], "square", .05, .35); $("put").hidden = true;
     }
@@ -247,12 +272,12 @@ async function find(on, player, score, when) {
   }
   throw "I can’t find that run any more.";
 }
-async function watch(player, score, when) {
+async function watch(player, score, when, on = net) {
   if (busy) return;
   const mine = ++search; for (const b of $("list").querySelectorAll("button")) b.disabled = true;
   try {
     remark("Getting the run from Solana…");
-    const t = await find(net, player, score, when);
+    const t = await find(on, player, score, when);
     if (mine !== search) return;
     remark(""); mode = "film"; fresh(player, t.day, movesOf(t.tape)); $("whose").textContent = `${me && same(player, me) ? "Your" : brief(to58(player))} run for ${many(score)}, straight from Solana.`; panes("film"); music(true); $("mark").textContent = "";
   } catch (e) { if (mine === search) { sheet("best"); wrong(e, remark) } } finally { for (const b of $("list").querySelectorAll("button")) b.disabled = false }
