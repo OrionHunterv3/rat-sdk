@@ -39,6 +39,10 @@ section pre { margin: 18px 0 }
 .file button { position: absolute; right: 10px; top: 8px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--back); color: var(--soft); font-size: 13px }
 .file button:hover { color: var(--strong) }
 .c { color: var(--soft) } .k { color: var(--red) } .p { color: var(--up) }
+.agent { max-width: 700px; margin-top: 40px }
+.agent strong { color: var(--strong); font-size: 19px }
+.agent p { margin: 4px 0 0 }
+.agent .file { margin: 14px 0 }
 dl { margin: 20px 0 } dt { margin-top: 14px; color: var(--strong); font-weight: 600 } dd { margin: 2px 0 0 }
 section table td { padding: 11px 0; text-align: left; vertical-align: top; white-space: normal }
 section table td:first-child { width: 1%; padding-right: 28px; color: var(--strong); white-space: nowrap }
@@ -56,6 +60,7 @@ section table td:first-child { width: 1%; padding-right: 28px; color: var(--stro
 <main>
 <h1>Write a Solana program. <em>Then prove it.</em></h1>
 <p class="lead">You’ll build a jar for SOL that stays shut until a day you pick, and prove that nobody can open it early. It helps if you’ve written some code before. You don’t need to know Solana, Rust or Rattle.</p>
+<div class="agent"><strong>Or give it to your agent</strong><p>Paste this into Claude Code, Cursor, or whichever one you use:</p><div class="file"><span>for your agent</span><pre><code>Read https://ratsdk.fun/learn/agent.md and build me a Solana program with rat-sdk. First ask me what it should do.</code></pre></div><p><a href="agent.md">See what it reads</a></p></div>
 <div class="guide"><ul id="toc"><li><a href="#start">Get it running</a></li><li><a href="#solana">How Solana sees it</a></li><li><a href="#read">Read your first program</a></li><li><a href="#rattle">Just enough Rattle</a></li><li><a href="#save">Remember something</a></li><li><a href="#put">Put SOL in</a></li><li><a href="#rule">Decide who may take it out</a></li><li><a href="#test">Test it like a thief</a></li><li><a href="#prove">Prove it</a></li><li><a href="#limits">What the proof doesn’t cover</a></li><li><a href="#ship">Put it on devnet</a></li><li><a href="#errors">When it says no</a></li><li><a href="#next">Try these next</a></li></ul><div>
 <section id="start">
 <h2>Get it running</h2>

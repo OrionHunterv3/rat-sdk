@@ -69,6 +69,12 @@ For a program that does real work, read [`escrow`](escrow/src/lib.rt). Two peopl
 
 New to this? [The guide](https://ratsdk.fun/learn/) builds a small program step by step, from nothing to its first proof.
 
+Or give this line to your coding agent:
+
+```
+Read https://ratsdk.fun/learn/agent.md and build me a Solana program with rat-sdk. First ask me what it should do.
+```
+
 To start a program:
 
 ```sh

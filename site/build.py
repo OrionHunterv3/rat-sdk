@@ -192,6 +192,30 @@ assert pieces == 10
 (out / "learn" / "index.html").write_text(learn.replace("{{STYLE}}", style))
 shutil.copy(here / "learn-card.png", out / "learn" / "card.png")
 
+# The same guide for someone's coding agent, with what the library really has.
+def signatures():
+    wanted = {"input": "Account", "args": "Args", "state": "Account", "system": "system", "sysvar": "sysvar", "pda": "pda", "token": "token", "log": "log"}
+    newer = {"start", "u16"}  # not in the version on crates.io yet
+    for file, prefix in wanted.items():
+        text = (here.parent / "sdk/src" / f"{file}.rt").read_text()
+        text = text.split("impl Account {", 1)[1] if prefix == "Account" else text
+        text = text.split("\n}\n", 1)[0] if prefix == "Account" else text
+        yield f"// {prefix}"
+        for item in re.findall(r"(?:[ \t]*///[^\n]*\n)*pub (?:struct (?:Clock|Holding|Coin)\b[^}]*\}|const (?:MINT_SPACE|ACCOUNT_SPACE|TOKEN|SYSTEM|ASSOCIATED)\b[^=;]*)", text):
+            yield from item.removeprefix("pub ").strip().replace("\npub ", "\n").split("\n")
+        for about, line in re.findall(r"((?:[ \t]*///[^\n]*\n)*)(?:[ \t]*#\[[^\n]*\n)*[ \t]*(pub (?:const |unsafe )*fn [^{]*?)\s*\{", text):
+            name = re.search(r"fn (\w+)", line).group(1)
+            if name in newer:
+                continue
+            yield from (l.strip() for l in about.splitlines())
+            yield re.sub(r",? \)", ")", re.sub(r"\s+", " ", line).replace("( ", "(")).removeprefix("pub ") + ";"
+        yield ""
+agent = (here / "agent.md").read_text().replace("{{API}}", "\n".join(signatures()).strip())
+agent = re.sub(r"\{\{(jar/\S+)\}\}", lambda m: (here.parent / "learn" / m.group(1)).read_text().strip(), agent)
+assert "{{" not in agent
+(out / "learn" / "agent.md").write_text(agent)
+(out / "llms.txt").write_text("# rat-sdk\n\n> A small library for writing Solana programs in Rattle, a language that can prove code. Experimental and unaudited.\n\n- [Write a program](https://ratsdk.fun/learn/agent.md): the rules, every function, and a whole program with its tests\n- [Source](https://github.com/fwmu/rat-sdk)\n")
+
 # How hopSOL was moved, and the command that checked it.
 (out / "twin").mkdir()
 (out / "twin" / "index.html").write_text((here / "twin.html").read_text().replace("{{STYLE}}", style))
