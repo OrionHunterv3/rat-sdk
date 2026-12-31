@@ -67,7 +67,7 @@ jobs:
       - name: The same transactions do the same thing
         run: |
           rustup toolchain install 1.99.1 --profile minimal
-          cd ports/compare && cargo +1.99.1 run -- /tmp/original /tmp/port
+          cd ports/compare && cargo +1.99.1 run -- /tmp/original /tmp/port counter && for n in transfer_sol pda_rent_payer program_derived_addresses; do cargo +1.99.1 run -q -- /tmp/original /tmp/port $n; done
       - name: The website's port tool, on every Anchor example, makes programs that build
         run: |
           node site/port.check.js /tmp/examples /tmp/ported
@@ -85,3 +85,41 @@ jobs:
             test ${PIPESTATUS[0]} = 0
           done
           git -C /tmp/examples diff --exit-code -- '*.rs'
+  solv:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SOLV: 60ddec3f327a25d73ca1894ccc5e2900f0b0706a
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cache/solana
+            ~/.local/share/solana
+          key: solv-3.0.13-1.59-${{ hashFiles('ports/solv/Cargo.toml', 'ports/compare/Cargo.toml') }}
+      - run: |
+          [ -x ~/.local/share/solana/install/active_release/bin/cargo-build-sbf ] ||
+            sh -c "$(curl -sSfL https://release.anza.xyz/v3.0.13/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Build the original and the port, with the same compiler
+        run: |
+          mkdir -p /tmp/original /tmp/port
+          git init -q /tmp/solv && cd /tmp/solv
+          git fetch -q --depth 1 https://github.com/Segaoneboy/SolV "$SOLV"
+          git checkout -q FETCH_HEAD
+          rm rust-toolchain.toml
+          (cd programs/rwa && cargo build-sbf --arch v3 --tools-version v1.59)
+          cp target/deploy/rwa.so /tmp/original
+          cd $GITHUB_WORKSPACE/ports/solv
+          cargo build-sbf --arch v3 --tools-version v1.59 && cp target/deploy/solv.so /tmp/port
+          ls -l /tmp/original /tmp/port
+      - name: The same transactions do the same thing
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal
+          cd ports/compare && cargo +1.99.1 run -- /tmp/original /tmp/port solv 2>&1 | tee /tmp/out
+          exit ${PIPESTATUS[0]}
+      - name: The outcome, where anyone can read it
+        if: always()
+        run: grep -E 'DIFFERENT|different|bytes in|^error|panicked' /tmp/out | cut -c1-300 | head -9 | while read -r l; do echo "::notice::$l"; done

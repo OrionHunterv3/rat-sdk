@@ -50,6 +50,22 @@ impl<'a, const N: usize> Rest<'a, N> {
         Ok(unsafe { &*(self.list.add(N + i) as *const Account) })
     }
 
+    /// Deletes named account number `n`, which this program must own, and gives its lamports to
+    /// account number `to` of the rest. That one may repeat another named account, but not `n`.
+    #[inline(always)]
+    pub fn close(&self, named: &mut [Account; N], n: usize, to: usize) -> Result<(), u64> {
+        if n >= N || to >= self.len {
+            return Err(refuse(ERR_ACCOUNTS));
+        }
+        // Both are only addresses, and nothing else is borrowed.
+        let (from, mut to) = unsafe { (Account::at(named[n].header() as usize), Account::at(*self.list.add(N + to))) };
+        if from.header() == to.header() {
+            return Err(refuse(ERR_DUPLICATE));
+        }
+        from.close(&mut to);
+        Ok(())
+    }
+
     /// Calls `program` with `K` accounts. Each entry of `pass` is a number, if the callee may
     /// write to that account, and if it signs. The named accounts are 0 to `N - 1`, and the rest follow.
     #[inline(always)]

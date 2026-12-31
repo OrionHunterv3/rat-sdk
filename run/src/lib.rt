@@ -1,0 +1,118 @@
+//! A running game with a score that you can't fake. The page records every move, and this program runs them all again.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+pub mod rules;
+
+use rat_sdk::{instructions, pda, refuse, same, state, state::State, system, sysvar, Address, Args, Input, U64};
+
+pub const NOT_SIGNED: u64 = 10;
+pub const WRONG_RECORD: u64 = 11;
+pub const WRONG_DAY: u64 = 12;
+pub const NO_SCORE: u64 = 13;
+pub const WRONG_BOARD: u64 = 14;
+
+/// How many places each list of the board has.
+pub const PLACES: usize = 10;
+
+state! {
+    /// A player's scores. Its address comes from "run" and the player's.
+    pub struct Record = 1 {
+        player: Address,
+        /// The best score, and the day of it. Days count from 1970.
+        best: U64,
+        best_day: U64,
+        /// The last day played, and the best score on it.
+        day: U64,
+        today: U64,
+        /// How many games were sent in.
+        games: U64,
+    }
+}
+
+state! {
+    /// The ten best players of the day and of all time, best first. Its address comes from "board". A place with no score is free.
+    pub struct Board = 2 {
+        day: U64,
+        today: [Address; PLACES],
+        today_scores: [U64; PLACES],
+        ever: [Address; PLACES],
+        ever_scores: [U64; PLACES],
+    }
+}
+
+instructions! {
+    0 => play,
+}
+
+/// Runs the tape again on this player's track of that day, and keeps the score.
+/// accounts: [player: signer mut, record: mut, board: mut, system]
+/// data: [day: u16, tape: rest]
+fn play(input: Input<4>) -> Result<(), u64> {
+    let [mut player, mut record, mut board, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let day = args.u16()?;
+    let tape = args.rest();
+    if !player.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    // A game may start before midnight and arrive after it.
+    let now = (sysvar::clock().time / 86_400) as u64;
+    if day as u64 != now && day as u64 + 1 != now { return Err(refuse(WRONG_DAY)); }
+    let who = *player.key();
+    let (address, bump) = pda::find(&[b"run", &who], input.program)?;
+    if !same(record.key(), &address) { return Err(refuse(WRONG_RECORD)); }
+
+    let (address, board_bump) = pda::find(&[b"board"], input.program)?;
+    if !same(board.key(), &address) { return Err(refuse(WRONG_BOARD)); }
+
+    let score = rules::replay(rules::seed(&who, day), tape).map_err(refuse)? as u64;
+    if score == 0 { return Err(refuse(NO_SCORE)); }
+
+    if same(record.owner(), &system::SYSTEM) {
+        system::create(&mut player, &mut record, Record::SPACE, input.program, &[&[b"run", &who, &[bump]]])?;
+        let (zero, day) = (U64::new(0), U64::new(day as u64));
+        record.store(input.program, Record { player: who, best: zero, best_day: zero, day, today: zero, games: zero })?;
+    }
+    if same(board.owner(), &system::SYSTEM) {
+        system::create(&mut player, &mut board, Board::SPACE, input.program, &[&[b"board", &[board_bump]]])?;
+        let (nobody, zero) = ([[0; 32]; PLACES], [U64::new(0); PLACES]);
+        board.store(input.program, Board { day: U64::new(0), today: nobody, today_scores: zero, ever: nobody, ever_scores: zero })?;
+    }
+    let r = record.load_mut::<Record>(input.program)?;
+    if day as u64 > r.day.get() {
+        r.day.set(day as u64);
+        r.today.set(0);
+    }
+    if day as u64 == r.day.get() && score > r.today.get() { r.today.set(score); }
+    if score > r.best.get() {
+        r.best.set(score);
+        r.best_day.set(day as u64);
+    }
+    r.games.set(r.games.get() + 1);
+
+    let b = board.load_mut::<Board>(input.program)?;
+    if day as u64 > b.day.get() {
+        b.day.set(day as u64);
+        b.today_scores = [U64::new(0); PLACES];
+    }
+    if day as u64 == b.day.get() { climb(&mut b.today, &mut b.today_scores, &who, score); }
+    climb(&mut b.ever, &mut b.ever_scores, &who, score);
+    Ok(())
+}
+
+/// Puts a score in its place, if it's the player's best on this list and good enough for it. Who got there first stays above.
+fn climb(who: &mut [Address; PLACES], scores: &mut [U64; PLACES], player: &Address, score: u64) {
+    let mut at = PLACES - 1;
+    for i in 0..PLACES {
+        if scores[i].get() != 0 && same(&who[i], player) {
+            at = i;
+            break;
+        }
+    }
+    if scores[at].get() >= score { return; }
+    while at > 0 && scores[at - 1].get() < score {
+        who[at] = who[at - 1];
+        scores[at] = scores[at - 1];
+        at -= 1;
+    }
+    who[at] = *player;
+    scores[at].set(score);
+}
