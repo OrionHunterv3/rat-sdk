@@ -1,0 +1,10 @@
+{
+  "name": "rat-run-wallets",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild app.js mobile.js --bundle --minify --format=esm --target=es2022 --legal-comments=eof --define:process.env.NODE_ENV='\"production\"' --outdir=../lib"
+  },
+  "dependencies": { "@solana-mobile/wallet-standard-mobile": "0.7.2", "@wallet-standard/app": "1.1.1" },
+  "devDependencies": { "esbuild": "0.25.0" }
+}

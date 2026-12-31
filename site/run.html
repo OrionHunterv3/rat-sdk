@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rat Run</title>
 <meta name="description" content="A running game where you can’t fake your score. Solana replays every move.">
 <meta property="og:title" content="Rat Run">
@@ -11,70 +11,57 @@
 <meta property="og:image" content="https://ratsdk.fun/run/card.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@ratsdk">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://solana-rpc.publicnode.com https://api.devnet.solana.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://solana-rpc.publicnode.com https://api.devnet.solana.com ws://localhost:*; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0b0d11">
 <link rel="icon" href="../logo.svg">
-<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
+<script>document.documentElement.classList.add("js"); document.documentElement.dataset.theme = "dark"</script>
 {{STYLE}}
 <style>
-nav { max-width: none } main { max-width: 1080px; padding-top: 34px } [hidden] { display: none !important }
-#game { position: relative; height: calc(100vh - 61px); height: calc(100svh - 61px); min-height: 440px; overflow: hidden; background: #8fd0ff; color: #fff; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: pan-y } #game.on { touch-action: none }
+[hidden] { display: none !important } html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; overscroll-behavior: none; background: #8fd0ff }
+#game { position: fixed; inset: 0; overflow: hidden; background: #8fd0ff; color: #fff; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none }
 #stage { display: block; width: 100%; height: 100% }
-.top { position: absolute; inset: 20px 24px auto; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; text-shadow: 0 2px 14px rgba(0,0,0,.45); font-variant-numeric: tabular-nums } .top b { display: block; font-size: clamp(40px, 6vw, 68px); line-height: 1; letter-spacing: -.04em; font-weight: 700 } .top small { display: block; margin-top: 6px; font-size: 16px; font-weight: 600; color: #fff }
-#mute { pointer-events: auto; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(8,10,20,.42); color: #fff; cursor: pointer } #mute svg { display: block; margin: auto; width: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round } #mute[aria-pressed=false] .waves { display: none } #mute[aria-pressed=true] .cross { display: none }
+.top { position: absolute; inset: calc(20px + env(safe-area-inset-top)) 24px auto; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; text-shadow: 0 2px 14px rgba(0,0,0,.45); font-variant-numeric: tabular-nums } .top b { display: block; font-size: clamp(40px, 6vw, 68px); line-height: 1; letter-spacing: -.04em; font-weight: 700 } .top small { display: block; margin-top: 6px; font-size: 16px; font-weight: 600; color: #fff }
+.corner { display: flex; gap: 10px } #game.on .corner .still { display: none }
+.corner button { pointer-events: auto; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(8,10,20,.42); color: #fff; cursor: pointer } .corner svg { display: block; margin: auto; width: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round } #mute[aria-pressed=false] .waves { display: none } #mute[aria-pressed=true] .cross { display: none }
 #banner { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: clamp(34px, 6vw, 72px); font-weight: 700; letter-spacing: -.04em; text-shadow: 0 4px 30px rgba(0,0,0,.5); opacity: 0; pointer-events: none } #banner.go { animation: banner 1.7s ease-out } @keyframes banner { 0% { opacity: 0; transform: scale(1.5) } 14% { opacity: 1; transform: none } 75% { opacity: 1 } 100% { opacity: 0; transform: translateY(-14px) } }
-.menu { position: absolute; left: 50%; top: 9%; width: min(430px, calc(100% - 32px)); padding: 26px 28px; border-radius: 24px; background: rgba(9,11,20,.8); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); transform: translateX(-50%); text-align: center } .menu h1, .menu h2 { margin: 0; color: #fff; font-size: 46px; line-height: 1.05; letter-spacing: -.045em; font-weight: 700 } .menu p { margin: 10px 0 0; color: #d3d8e4; font-size: 17px; line-height: 1.45 } .menu .new { color: #ffc93c; font-weight: 600 }
-.menu .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 0 } .menu button { flex: 1 1 auto; padding: 15px 20px; border: 0; border-radius: 14px; background: rgba(255,255,255,.15); color: #fff; font: 600 18px/1.2 system-ui, sans-serif; cursor: pointer; transition: background .12s, transform .06s } .menu button:hover { background: rgba(255,255,255,.24) } .menu button:active { transform: scale(.97) } .menu button.red { background: #d93f22 } .menu button.red:hover { background: #ec5233 } .menu button:disabled { opacity: .6; cursor: default } .menu button:focus-visible, #mute:focus-visible { outline: 3px solid #fff; outline-offset: 3px }
+.menu { position: absolute; left: 50%; top: 9%; width: min(430px, calc(100% - 32px)); max-height: 86%; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; box-sizing: border-box; padding: 26px 28px; border-radius: 24px; background: rgba(9,11,20,.8); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); transform: translateX(-50%); text-align: center } .menu h1, .menu h2 { margin: 0; color: #fff; font-size: 46px; line-height: 1.05; letter-spacing: -.045em; font-weight: 700 } .menu p { margin: 10px 0 0; color: #d3d8e4; font-size: 17px; line-height: 1.45 } .menu .new { color: #ffc93c; font-weight: 600 }
+.menu .row { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0 0 } .menu button { flex: 1 1 auto; padding: 15px 20px; border: 0; border-radius: 14px; background: rgba(255,255,255,.15); color: #fff; font: 600 18px/1.2 system-ui, sans-serif; cursor: pointer; transition: background .12s, transform .06s } .menu button:hover { background: rgba(255,255,255,.24) } .menu button:active { transform: scale(.97) } .menu button.red { background: #d93f22 } .menu button.red:hover { background: #ec5233 } .menu button:disabled { opacity: .6; cursor: default } .menu button:focus-visible, .corner button:focus-visible { outline: 3px solid #fff; outline-offset: 3px }
 #tell { min-height: 0 } #tell:empty { display: none } #tell.bad { color: #ff9d8c } #tell a { color: #ffc93c; margin-left: 8px } .menu kbd { padding: 1px 8px; border: 1px solid rgba(255,255,255,.3); border-radius: 6px; font: 15px/1.5 system-ui, sans-serif }
-.under { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; align-items: start } .panel { border: 1px solid var(--line); border-radius: 16px; overflow: hidden }
-[role=tablist] { display: flex; gap: 22px; padding: 10px 22px 0; border-bottom: 1px solid var(--line) }
-[role=tab] { padding: 10px 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--soft); font: 500 16px/1.4 system-ui, sans-serif; cursor: pointer } [role=tab]:hover { color: var(--strong) } [role=tab][aria-selected=true] { border-color: var(--red); color: var(--strong) }
-#list { margin: 0; padding: 6px 0; list-style: none } #list li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 7px 22px; color: var(--text) } #list i { color: var(--soft); font-style: normal; font-variant-numeric: tabular-nums } #list b { color: var(--strong); font-weight: 600; font-size: 19px; font-variant-numeric: tabular-nums } #list .you span { color: var(--red); font-weight: 600 } #list code { font: 15px/1.5 ui-monospace, "SF Mono", Menlo, monospace; background: none; padding: 0; color: inherit }
-#list button { padding: 5px 13px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--strong); font: 500 14px/1.4 system-ui, sans-serif; cursor: pointer } #list button:hover { border-color: var(--soft) } #list button:disabled { opacity: .5; cursor: default }
-#none { margin: 0; padding: 22px; color: var(--soft) }
-.have { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px 0 } .have b { min-width: 0; overflow-wrap: anywhere; color: var(--strong); font-size: 26px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums } .nets { display: flex; padding: 3px; border-radius: 9px; background: var(--shade) } .nets button { padding: 5px 12px; border: 0; border-radius: 7px; background: none; color: var(--soft); font: 500 14px/1.4 system-ui, sans-serif; white-space: nowrap; cursor: pointer } .nets [aria-pressed=true] { background: var(--line); color: var(--strong) }
-.pane { padding: 10px 22px 22px } .pane p { margin: 0 0 14px }
-.mine { padding: 12px 14px; border-radius: 10px; background: var(--shade); color: var(--strong); font: 15px/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere }
-.acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0 }
-.act { padding: 9px 17px; border: 1px solid var(--line); border-radius: 10px; background: none; color: var(--strong); font: 500 15px/1.4 system-ui, sans-serif; text-decoration: none; cursor: pointer } .act:hover { border-color: var(--soft) } .act:disabled { opacity: .55; cursor: default } .act.main { border-color: #c9402a; background: #c9402a; color: #fff }
-#say { min-height: 26px; margin: 14px 0 0; color: var(--strong) } #say.bad { color: var(--red) } #say a { color: var(--red); margin-left: 6px }
-.fine { margin: 26px 0 0; color: var(--soft) }
-@media (max-width: 820px) { .under { grid-template-columns: minmax(0, 1fr) } #game { height: calc(100svh - 110px) } .top { inset: 14px 16px auto } #list li { padding: 7px 16px; gap: 10px } }
+.ways { display: grid; gap: 10px; margin-top: 20px } .menu .ways button { display: grid; gap: 3px; padding: 14px 18px; text-align: left } .menu .ways small { font-size: 15px; font-weight: 400; line-height: 1.35; color: rgba(255,255,255,.82) }
+#found { display: grid; gap: 8px; margin-top: 12px } #found button, #found a { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-radius: 12px; background: rgba(255,255,255,.1); color: #fff; font: 600 16px/1.3 system-ui, sans-serif; text-align: left; text-decoration: none } #found a:hover { background: rgba(255,255,255,.2) } #found img { width: 26px; height: 26px; border-radius: 6px }
+.menu .quiet, .menu .row .quiet { flex: none; padding: 8px 12px; background: none; color: #d3d8e4; font-size: 16px; font-weight: 500 } .menu .quiet:hover { background: rgba(255,255,255,.1); color: #fff } .menu .status { color: #fff } .menu .status:empty { display: none } .menu .status.bad { color: #ff9d8c } .menu a { color: #ffc93c }
+.sheet { text-align: left; background: rgba(9,11,20,.92) } .sheet h2 { font-size: 30px } #balance { display: block; margin-top: 14px; font-size: 30px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+[role=tablist] { display: flex; gap: 22px; margin-top: 12px; border-bottom: 1px solid var(--line) }
+.menu [role=tab] { flex: none; padding: 10px 0; margin-bottom: -1px; border-radius: 0; border-bottom: 2px solid transparent; background: none; color: var(--soft); font: 500 16px/1.4 system-ui, sans-serif } .menu [role=tab]:hover { background: none; color: var(--strong) } .menu [role=tab][aria-selected=true] { border-color: var(--red); color: var(--strong) }
+#list { margin: 0; padding: 6px 0; list-style: none } #list li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 7px 0; color: var(--text) } #list i { color: var(--soft); font-style: normal; font-variant-numeric: tabular-nums } #list b { color: var(--strong); font-weight: 600; font-size: 19px; font-variant-numeric: tabular-nums } #list .you span { color: var(--red); font-weight: 600 } #list code { font: 15px/1.5 ui-monospace, "SF Mono", Menlo, monospace; background: none; padding: 0; color: inherit }
+#list button { padding: 7px 13px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--strong); font: 500 14px/1.4 system-ui, sans-serif; cursor: pointer } #list button:hover { border-color: var(--soft) } #list button:disabled { opacity: .5; cursor: default }
+#none { margin: 0; padding: 18px 0 }
+.mine { margin-top: 14px; user-select: text; -webkit-user-select: text; padding: 12px 14px; border-radius: 10px; background: var(--shade); color: var(--strong); font: 15px/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere }
+.menu .fine { font-size: 15px; color: var(--soft) }
+@media (max-width: 820px) { .top { inset: calc(14px + env(safe-area-inset-top)) 16px auto } .menu { top: 11% } #list li { gap: 10px } }
 @media (max-height: 560px) { .menu { top: 3%; padding: 14px 20px } .menu h1, .menu h2 { font-size: 32px } .menu .row { margin-top: 12px } .menu button { padding: 11px 16px } }
 @media (prefers-reduced-motion: reduce) { #banner.go { animation-timing-function: steps(1) } }
 </style>
 </head>
 <body>
-<header><nav>
-<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
-<a href="https://github.com/fwmu/rat-sdk/tree/main/run">github</a>
-<a href="https://x.com/ratsdk">x</a>
-<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
-</nav></header>
 <section id="game" aria-label="The game">
 <canvas id="stage" role="img" aria-label="A rat running down a road in 3D"></canvas>
-<div class="top"><div><b id="score"></b><small id="mark"></small></div><button type="button" id="mute" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="cross" d="M17 9.5l5 5m0-5l-5 5"/></svg></button></div>
+<div class="top"><div><b id="score"></b><small id="mark"></small></div><div class="corner"><button type="button" class="still" id="cup" aria-label="Best runs"><svg viewBox="0 0 24 24"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.3 4.5 3.700 4.800M16 6h3.5c0 3-1.3 4.5-3.700 4.800M12 14v4M8.5 20h7"/></svg></button><button type="button" class="still" id="pocket" aria-label="Your wallet"><svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H17v3M4 7.5A2.5 2.5 0 0 0 6.5 10H20v9H6.5A2.5 2.5 0 0 1 4 16.5zM16 14.5h.01"/></svg></button><button type="button" id="mute" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="cross" d="M17 9.5l5 5m0-5l-5 5"/></svg></button></div></div>
 <div id="banner" aria-live="polite"></div>
-<div class="menu" id="ready"><h1>Rat Run</h1><p id="how"></p><div class="row"><button type="button" class="red" id="play">Play</button></div></div>
-<div class="menu" id="over" hidden><h2 id="got"></h2><p id="gap"></p><div class="row"><button type="button" class="red" id="again">Run again</button><button type="button" id="put">Put it on Solana</button></div><p id="tell" role="status"></p></div>
+<div class="menu" id="pick" hidden><h1>Rat Run</h1><p>Dodge traps, grab cheese. Solana replays your run, so nobody can fake a score.</p>
+<div class="ways"><button type="button" class="red" id="way-wallet">Connect wallet<small>Put your scores on Solana from the wallet you have.</small></button><div id="found" hidden></div><button type="button" id="way-browser">Make a browser wallet<small>Nothing to install. Add a little SOL and play.</small></button><button type="button" id="way-free">Play free<small>No wallet and no SOL. We give you test SOL.</small></button></div><p class="status" id="picked" role="status"></p></div>
+<div class="menu" id="ready" hidden><h1>Rat Run</h1><p id="how"></p><div class="row"><button type="button" class="red" id="play">Play</button></div><button type="button" class="quiet" id="as"></button></div>
+<div class="menu" id="over" hidden><h2 id="got"></h2><p id="gap"></p><div class="row"><button type="button" class="red" id="again">Run again</button><button type="button" id="put">Put it on Solana</button></div><button type="button" class="quiet" id="fill" hidden>Open my wallet</button><p id="tell" role="status"></p></div>
 <div class="menu" id="paused" hidden><h2>Paused</h2><div class="row"><button type="button" class="red" id="resume">Keep running</button></div></div>
 <div class="menu" id="film" hidden><p id="whose"></p><div class="row"><button type="button" id="stop">Stop watching</button></div></div>
-</section>
-<main>
-<div class="under">
-<div class="panel">
+<div class="menu sheet" id="best" hidden><h2>Best runs</h2>
 <div role="tablist" aria-label="Best runs"><button type="button" role="tab" id="tab-today" aria-controls="scores" aria-selected="true">Today</button><button type="button" role="tab" id="tab-ever" aria-controls="scores" aria-selected="false" tabindex="-1">Best ever</button></div>
-<div id="scores" role="tabpanel" aria-labelledby="tab-today"><ol id="list"></ol><p id="none">Loading…</p></div>
-</div>
-<div class="panel">
-<div class="have"><b id="balance">…</b><div class="nets" role="group" aria-label="Network"><button type="button" data-net="mainnet">Real SOL</button><button type="button" data-net="devnet">Test SOL</button></div></div>
-<div class="pane"><p id="why"></p><div class="mine" id="mine"></div>
-<div class="acts"><button type="button" class="act main" id="copy">Copy address</button><button type="button" class="act" id="save">Save my key</button><button type="button" class="act" id="drop">Get free test SOL</button></div><p id="say" role="status"></p></div>
-</div>
-</div>
-<p class="fine">Playing is free. Only putting a score on Solana costs SOL. To take SOL out again, use the <a href="../gameboy/">Pocket Signer</a>: it has the same key.</p>
-</main>
-<script src="../theme.js"></script>
+<div id="scores" role="tabpanel" aria-labelledby="tab-today"><ol id="list"></ol><p id="none">Loading…</p></div><p class="status" id="note" role="status"></p>
+<div class="row"><button type="button" data-shut>Back</button></div><p class="fine">Made with <a href="../">rat-sdk</a>. <a href="https://github.com/fwmu/rat-sdk/tree/main/run">See the code</a>.</p></div>
+<div class="menu sheet" id="purse" hidden><h2 id="kind"></h2><b id="balance">…</b><p id="why"></p><div class="mine" id="mine"></div>
+<div class="row"><button type="button" id="save">Save my key</button><button type="button" id="copy">Copy address</button><button type="button" id="drop">Get free test SOL</button><button type="button" data-shut id="shut">Back</button></div><p class="status" id="say" role="status"></p>
+<p class="fine" id="out">Playing is free. Only putting a score on Solana costs SOL. To take SOL out again, use the <a href="../gameboy/">Pocket Signer</a>: it has the same key.</p><button type="button" class="quiet" id="switch">Play another way</button></div>
+</section>
 <script type="module" src="page.js"></script>
 </body>
 </html>

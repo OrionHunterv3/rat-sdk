@@ -247,8 +247,9 @@ shutil.copy(here / "hungry-card.png", out / "hungry" / "card.png")
 # Rat Run, the game
 (out / "run").mkdir()
 (out / "run" / "index.html").write_text((here / "run.html").read_text().replace("{{STYLE}}", style))
-for file in ["page.js", "draw.js", "model.js", "chain.js", "config.json"]:
+for file in ["page.js", "draw.js", "model.js", "chain.js", "wallet.js", "config.json"]:
     shutil.copy(here / "run" / file, out / "run" / file)
+shutil.copytree(here / "run" / "lib", out / "run" / "lib")
 shutil.copy(here / "run-card.png", out / "run" / "card.png")
 
 # How hopSOL was moved, and the command that checked it.

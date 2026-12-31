@@ -1,5 +1,6 @@
 import { stage, levelOf, LANE } from "./draw.js";
 import { Track, Run, seedOf, replay, tapeOf, movesOf, robot, CHEESE, CRATE, LEVEL, MOST } from "./model.js";
+import { wallets, connect, sign } from "./wallet.js";
 import { to58, from58, to64, from64, same, own, games, lists, record } from "./chain.js";
 
 if (top !== self) { document.body.textContent = "Open this page by itself."; throw new Error("framed") }
@@ -11,9 +12,11 @@ const NETS = {
   devnet: { url: "https://api.devnet.solana.com", store: "pocket-signer-key", link: "?cluster=devnet" },
 };
 for (const n in NETS) NETS[n].program = CONFIG[n] ? from58(CONFIG[n]) : null;
-const live = !!NETS.mainnet.program;
-let net = !live || localStorage.getItem("run-net") === "devnet" ? "devnet" : "mainnet";
-if (!live) document.querySelector(".nets").hidden = true;
+// How they play: with a "wallet" they have, a "browser" wallet made here, or for "free" on test SOL. Null until they pick.
+const WAYS = { wallet: "mainnet", browser: "mainnet", free: "devnet" };
+let way = localStorage.getItem("run-way"), theirs = null;
+if (!WAYS[way]) way = localStorage.getItem("run-net") === "devnet" ? "free" : localStorage.getItem(NETS.mainnet.store + "-saved") ? "browser" : null;
+let net = WAYS[way] ?? "mainnet";
 const FEE = 5000, CLOCK = "SysvarC1ock11111111111111111111111111111111", BUDGET = from58("ComputeBudget111111111111111111111111111111");
 const text = s => new TextEncoder().encode(s), many = n => n.toLocaleString("en-US"), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const brief = address => `${address.slice(0, 4)}…${address.slice(-4)}`;
@@ -21,10 +24,10 @@ function write(where, words, bad, ...links) {
   where.textContent = words; where.classList.toggle("bad", !!bad);
   for (const [label, href] of links) { const a = document.createElement("a"); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.textContent = label; where.append(" ", a) }
 }
-const say = (...a) => write($("say"), ...a), tell = (...a) => write($("tell"), ...a);
+const say = (...a) => write($("say"), ...a), tell = (...a) => write($("tell"), ...a), remark = (...a) => write($("note"), ...a), picked = (...a) => write($("picked"), ...a);
 
 // ---- the key: made in this browser and kept in it ----
-let seed, me = null, checker, mine = null, table = null, day = Math.floor(Date.now() / 864e5), skew = 0;
+let seed, me = null, mine = null, table = null, day = Math.floor(Date.now() / 864e5), skew = 0;
 async function key() {
   const { store } = NETS[net];
   const stored = await navigator.locks.request(store, async () => {
@@ -35,7 +38,6 @@ async function key() {
     return localStorage.getItem(store);
   });
   [seed, me] = stored.split(" ").map(from64);
-  checker = await crypto.subtle.importKey("raw", me, "Ed25519", false, ["verify"]);
 }
 
 // ---- Solana ----
@@ -58,7 +60,7 @@ async function look() {
   const [b, clock, wallet, rec] = value, bytes = a => from64(a.data[0]), ours = a => a && a.owner === to58(program(on));
   if (clock) skew = Number(new DataView(bytes(clock).buffer).getBigInt64(32, true)) - Date.now() / 1000;
   board = ours(b) ? lists(bytes(b)) : { day: 0, today: [], ever: [] }; board.there = !!ours(b); board.mine = ours(rec) ? record(bytes(rec)) : null;
-  if (me) { lamports = wallet?.lamports ?? 0; $("balance").textContent = `${inSol(lamports)} SOL` }
+  if (me) { lamports = wallet?.lamports ?? 0; $("balance").textContent = `${inSol(lamports)} SOL`; named() }
   showlist(); marks();
 }
 function showlist() {
@@ -76,7 +78,7 @@ function showlist() {
 
 // ---- a run ----
 const draw = stage($("stage")), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-if (!draw) $("how").textContent = "This browser can’t draw it. The game needs WebGL 2.", $("play").disabled = true;
+if (!draw) $("how").textContent = "This browser can’t draw it. The game needs WebGL 2.", $("play").disabled = $("way-free").disabled = true;
 /** How many rows go by in a second. */
 const pace = at => 7.5 + 8.5 * (1 - Math.exp(-at / 750));
 let g = null, mode = "menu", queue = [], best = 0;
@@ -87,11 +89,16 @@ function fresh(player, on, moves) {
   queue = []; $("banner").classList.remove("go");
 }
 const nobody = new Uint8Array(32);
-function menu() { mode = "menu"; const s = me ?? nobody, on = today(); fresh(s, on, [...movesOf(robot(seedOf(s, on), 500).tape)]); g.p = 0; panes("ready") }
-function panes(...show) { for (const id of ["ready", "over", "paused", "film"]) $(id).hidden = !show.includes(id); $("game").classList.toggle("on", mode === "run") }
+function menu() { mode = "menu"; const s = me ?? nobody, on = today(); fresh(s, on, [...movesOf(robot(seedOf(s, on), 500).tape)]); g.p = 0; panes(way ? "ready" : "pick") }
+let under = null, above = null;   // the pane that belongs to the game now, and the sheet on top of it
+function panes(show = null) { under = show; above = null; arrange() }
+function sheet(id) { if (mode === "run" || busy) return; above = id; arrange(); $("shut").textContent = under === "ready" ? "Play" : "Back"; $(id).querySelector("[data-shut]").focus({ preventScroll: true }) }
+function arrange() { for (const id of ["pick", "ready", "over", "paused", "film", "best", "purse"]) $(id).hidden = id !== (above ?? under); $("game").classList.toggle("on", mode === "run"); $("pocket").hidden = !way }
+function shut() { if (above === "purse" && under === "ready") return play(); above = null; arrange() }
 function play() {
-  if (!draw || busy) return;
-  search++; day = today(); fresh(me ?? nobody, day); mode = "run"; panes(); marks(); sound(); music(true); banner(levelOf(0).name); document.activeElement?.blur(); $("game").scrollIntoView({ block: "end", behavior: "instant" });
+  if (!draw || busy || !way) return;
+  if (moved) { moved = false; return theirs ? open() : leave() }
+  search++; day = today(); fresh(me ?? nobody, day); mode = "run"; panes(); marks(); sound(); music(true); banner(levelOf(0).name); document.activeElement?.blur();
 }
 function banner(words) { const b = $("banner"); b.textContent = words; b.classList.remove("go"); void b.offsetWidth; b.classList.add("go") }
 const marks = () => { best = Math.max(best, board?.mine?.best ?? 0); $("mark").textContent = best ? `Best ${many(best)}` : "" };
@@ -135,14 +142,14 @@ function finish() {
   if (score > 0) keep({ player: to58(g.player), day: g.day, tape: to64(tapeOf(g.run.moves)), score });
   $("got").textContent = many(score); $("gap").classList.toggle("new", score > was);
   $("gap").textContent = g.run.at >= MOST ? "You got to the end of the road!" : score > was ? was ? `New best! ${many(score - was)} more than before.` : "Your first run." : `${many(was - score + 1)} more to beat your best.`;
-  offer(score); panes("over"); if (!$("say").contains(document.activeElement)) $("again").focus({ preventScroll: true });
+  offer(score); panes("over"); $("again").focus({ preventScroll: true });
 }
 
 // ---- putting a score on Solana ----
 let ready = null;
 /** The run that can be sent. It's kept, so that closing the page to get SOL doesn't lose it. */
 function keep(r) { ready = r; try { const old = JSON.parse(localStorage.getItem("run-kept")); if (old && old.player === r.player && old.day === r.day && old.score >= r.score) return } catch {} localStorage.setItem("run-kept", JSON.stringify(r)) }
-function offer(score) { tell(""); $("put").hidden = !me || !score; $("put").disabled = false; $("put").textContent = "Put it on Solana" }
+function offer(score) { tell(""); $("fill").hidden = true; $("put").hidden = !me || !score; $("put").disabled = false; $("put").textContent = "Put it on Solana" }
 const OUR = { 12: "That run is too old. Solana takes today’s and yesterday’s.", 13: "Run a bit first.", 20: "Solana couldn’t read that run.", 21: "Solana says that you hit a crate.", 22: "Solana says that you hit a trap." };
 function wrong(e, to = say) {
   if (typeof e === "string") return to(e, true);
@@ -162,22 +169,34 @@ function message(hash, run) {
   return Uint8Array.from([1, 0, 3, 6, ...me, ...mine, ...table, ...new Uint8Array(32), ...BUDGET, ...program(net), ...hash, 2, 4, 0, 5, 2, 0xc0, 0x5c, 0x15, 0, 5, 4, 0, 1, 2, 3, ...size, ...data]);
 }
 $("put").onclick = async () => {
-  if (busy || !ready || !me || ready.player !== to58(me)) return;
-  const on = net, run = ready; busy = true; $("put").disabled = $("again").disabled = true; tell("Asking Solana…");
+  if (busy || !ready || !me) return;
+  if (moved || ready.player !== to58(me)) return tell("Your wallet changed, and that run was for the other one. Switch back to send it.", true);
+  const on = net, run = ready; busy = true; $("put").disabled = $("again").disabled = true; tell("Asking Solana…"); $("fill").hidden = true;
   try {
     if (replay(seedOf(me, run.day), from64(run.tape)) !== run.score) throw "That run doesn’t add up, so I didn’t send it.";
     await look();
-    const { cost, least } = await price(on), left = lamports - cost;
-    if (left < 0 || (left > 0 && left < least)) {
-      $("mine").scrollIntoView({ block: "center", behavior: "smooth" });
-      throw on === "devnet" ? "You need some free test SOL first. It’s below. Your run is kept." : `This one costs ${inSol(cost)} SOL. ${$("mine").hidden ? "Save your key below, then send" : "Send"} ${inSol(Math.ceil((cost + least) / 1e5) * 1e5)} SOL to ${$("mine").hidden ? "the address you get" : "your address below"}. Your run is kept.`;
+    const { cost, least } = await price(on), short = () => lamports < cost || (lamports > cost && lamports - cost < least), need = inSol(Math.ceil((cost + least) / 1e5) * 1e5);
+    if (on === "devnet" && short()) { tell("Getting you free test SOL…"); if (gift) await gift; if (short()) await (gift = drip()); await look() }
+    if (short()) {
+      $("fill").hidden = on === "devnet" ? false : way !== "browser";
+      throw on === "devnet" ? "The faucet has no test SOL for you right now. Your run is kept, so try again later." : way === "wallet" ? `Your wallet needs ${need} SOL to send this one. Your run is kept.` : `This one costs ${inSol(cost)} SOL. Add ${need} SOL to your browser wallet. Your run is kept.`;
     }
-    const { value } = await rpc(on, "getLatestBlockhash", { commitment: "confirmed" }), m = message(from58(value.blockhash), run);
-    const secret = await crypto.subtle.importKey("pkcs8", Uint8Array.from([48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32, ...seed]), "Ed25519", false, ["sign"]);
-    const sig = new Uint8Array(await crypto.subtle.sign("Ed25519", secret, m)), whole = to64([1, ...sig, ...m]), id = to58(sig), see = ["See it on chain", `https://explorer.solana.com/tx/${id}${NETS[on].link}`], was = board.mine?.best ?? 0;
+    let { value } = await rpc(on, "getLatestBlockhash", { commitment: "confirmed" }); const m = message(from58(value.blockhash), run);
+    let bytes, sent = null;
+    if (way === "wallet") {
+      tell("Say yes in your wallet…");
+      ({ bytes, signature: sent } = await sign(theirs, Uint8Array.from([1, ...new Uint8Array(64), ...m])));
+      // A wallet may add a fee or its own check. The run in it still has to be this one.
+      if (bytes && !games(bytes, program(on)).some(g => same(g.player, me) && g.day === run.day && to64(g.tape) === run.tape)) throw "Your wallet gave back something else, so I didn’t send it.";
+      ({ value } = await rpc(on, "getLatestBlockhash", { commitment: "confirmed" }));   // so that it waits long enough, whichever blockhash is in there
+    } else {
+      const secret = await crypto.subtle.importKey("pkcs8", Uint8Array.from([48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32, ...seed]), "Ed25519", false, ["sign"]);
+      bytes = Uint8Array.from([1, ...new Uint8Array(await crypto.subtle.sign("Ed25519", secret, m)), ...m]);
+    }
+    const whole = bytes && to64(bytes), id = to58(sent ?? bytes.slice(1, 65)), see = ["See it on chain", `https://explorer.solana.com/tx/${id}${NETS[on].link}`], was = board.mine?.best ?? 0;
     tell("Solana is replaying your run…");
     // Only -32002 says for sure that it went nowhere. After anything else, like a lost connection, it may be on its way.
-    try { await rpc(on, "sendTransaction", whole, { encoding: "base64", preflightCommitment: "confirmed" }) } catch (e) { if (e.code === -32002) throw e }
+    if (whole) try { await rpc(on, "sendTransaction", whole, { encoding: "base64", preflightCommitment: "confirmed" }) } catch (e) { if (e.code === -32002) throw e }
     const end = await landed(on, id, whole, value.lastValidBlockHeight);
     if (end === "refused") tell("Solana refused it.", true, see);
     else if (end === "late") tell("It didn’t get in on time. Try again.", true);
@@ -223,12 +242,11 @@ async function watch(player, score, when) {
   if (busy) return;
   const mine = ++search; for (const b of $("list").querySelectorAll("button")) b.disabled = true;
   try {
-    say("Getting the run from Solana…");
+    remark("Getting the run from Solana…");
     const t = await find(net, player, score, when);
     if (mine !== search) return;
-    say(""); mode = "film"; fresh(player, t.day, movesOf(t.tape)); $("whose").textContent = `${me && same(player, me) ? "Your" : brief(to58(player))} run for ${many(score)}, straight from Solana.`; panes("film"); music(true); $("mark").textContent = "";
-    scrollTo({ top: 0, behavior: "smooth" });
-  } catch (e) { if (mine === search) wrong(e) } finally { for (const b of $("list").querySelectorAll("button")) b.disabled = false }
+    remark(""); mode = "film"; fresh(player, t.day, movesOf(t.tape)); $("whose").textContent = `${me && same(player, me) ? "Your" : brief(to58(player))} run for ${many(score)}, straight from Solana.`; panes("film"); music(true); $("mark").textContent = "";
+  } catch (e) { if (mine === search) { sheet("best"); wrong(e, remark) } } finally { for (const b of $("list").querySelectorAll("button")) b.disabled = false }
 }
 $("stop").onclick = () => { search++; music(false); menu(); marks() };
 
@@ -239,26 +257,60 @@ $("save").onclick = () => {
   localStorage.setItem(NETS[net].store + "-saved", to58(me)); navigator.storage?.persist?.(); wallet();
   say("Saved. Whoever has that file has the SOL, so keep it to yourself.");
 };
-/** On mainnet the address only shows once the key is saved: what comes in must be able to go out. */
+/** On mainnet a browser wallet's address only shows once the key is saved: what comes in must be able to go out. */
 function wallet() {
-  const test = net === "devnet", ok = test || localStorage.getItem(NETS[net].store + "-saved") === to58(me);
-  $("mine").textContent = ok ? to58(me) : ""; $("mine").hidden = $("copy").hidden = !ok; $("drop").hidden = !test; $("save").hidden = test;
-  $("why").textContent = test ? "Your rat’s address. Test SOL is free and worth nothing." : ok ? "Send a little SOL here to put your scores on Solana. 0.004 is plenty to start." : "To send scores, first save your key. If this browser forgets it, that file is the only way to your SOL.";
-  $("copy").classList.toggle("main", !test); $("drop").classList.toggle("main", test); $("save").classList.toggle("main", !ok); $("save").textContent = ok ? "Save key again" : "Save my key";
+  const own = way !== "wallet", test = way === "free", ok = !own || test || localStorage.getItem(NETS[net].store + "-saved") === to58(me);
+  $("kind").textContent = test ? "Free play" : own ? "Browser wallet" : theirs.wallet.name;
+  $("mine").textContent = ok ? to58(me) : ""; $("mine").hidden = !ok; $("copy").hidden = !ok || !own; $("drop").hidden = !test; $("save").hidden = test || !own; $("out").hidden = !own;
+  $("why").textContent = test ? "This is test SOL. It’s free and worth nothing." : !own ? "The first score costs about 0.0005 SOL. After that you only pay the network fee." : ok ? "Send a little SOL here to put your scores on Solana. 0.004 is plenty to start." : "First save your key. If this browser forgets it, that file is the only way to your SOL.";
+  $("save").classList.toggle("red", !ok); $("copy").classList.toggle("red", ok && !test); $("save").textContent = ok ? "Save key again" : "Save my key"; named();
 }
+/** Who is playing, under the Play button. */
+function named() { $("as").textContent = me ? `${way === "free" ? "Free play" : brief(to58(me))} · ${lamports === null ? "…" : inSol(lamports) + (way === "free" ? " test" : "")} SOL` : "Play another way" }
+$("as").onclick = $("fill").onclick = $("pocket").onclick = () => me ? sheet("purse") : leave();
+$("cup").onclick = () => sheet("best"); for (const b of document.querySelectorAll("[data-shut]")) b.onclick = shut;
+$("switch").onclick = () => leave();
+function leave() { if (busy || mode === "run") return; way = null; theirs = null; localStorage.removeItem("run-way"); net = "mainnet"; $("found").hidden = true; picked(""); open() }
+
+// ---- how they want to play ----
+let gift = null, moved = false, picking = false;
+async function pick(which, go) {
+  if (busy) return;
+  way = which; net = WAYS[way]; localStorage.setItem("run-way", way); moved = false; await open(go);
+}
+$("way-free").onclick = () => { sound(); pick("free", () => { play(); gift = look().then(() => lamports < 1e6 ? drip() : null).catch(() => {}) }) };
+$("way-browser").onclick = () => pick("browser", () => sheet("purse"));
+$("way-wallet").onclick = () => {
+  picked(""); const all = wallets();
+  if (all.length === 1 && !all[0].app) return use(all[0]);
+  const here = encodeURIComponent("https://ratsdk.fun/run/"), site = encodeURIComponent("https://ratsdk.fun"), get = all.some(w => !w.app) ? [] : touch ? [["Open in Phantom", `https://phantom.app/ul/browse/${here}?ref=${site}`], ["Open in Solflare", `https://solflare.com/ul/v1/browse/${here}?ref=${site}`]] : [["Get Phantom", "https://phantom.com/download"], ["Get Solflare", "https://solflare.com/download"]];
+  $("found").hidden = false; $("found").replaceChildren(...all.map(w => {
+    const b = document.createElement("button"); b.type = "button";
+    if (/^data:image\//.test(w.icon)) { const i = document.createElement("img"); i.src = w.icon; i.alt = ""; b.append(i) }
+    b.append(w.app ? "Use my wallet app" : w.name); b.onclick = () => use(w); return b;
+  }), ...get.map(([label, href]) => { const a = document.createElement("a"); a.href = href; a.textContent = label; if (!touch) { a.target = "_blank"; a.rel = "noopener" } return a }));
+  if (get.length && !all.length) picked(touch ? "Open the game inside your wallet’s app." : "I can’t find a wallet in this browser. Install one and reload, or play another way.");
+};
+async function use(w) {
+  if (picking) return; picking = true; picked(`Say yes in ${w.name}…`);
+  try { theirs = await connect(w, false, change); localStorage.setItem("run-wallet", w.name); picked(""); await pick("wallet") }
+  catch (e) { console.error(e); theirs = null; picked("It didn’t connect. Try again, or play another way.", true) } finally { picking = false }
+}
+/** They picked another account in their wallet, or left. A run that's going on stays with the account it started with. */
+function change(now) { if (way !== "wallet") return; theirs = now; if (mode === "run" || mode === "paused" || busy) moved = true; else if (now) open(); else leave() }
 $("copy").onclick = async () => { try { await navigator.clipboard.writeText(to58(me)); say("Copied.") } catch { getSelection().selectAllChildren($("mine")); say("Press Ctrl+C or Command+C to copy it.") } };
-$("drop").onclick = async () => {
-  const who = me; $("drop").disabled = true; say("Getting you some free test SOL…");
+async function drip() {
+  const who = me; $("drop").disabled = true; say("Getting you free test SOL…");
   try {
     const { value } = await rpc("devnet", "getLatestBlockhash", { commitment: "confirmed" });
-    const r = await fetch("/gameboy/drip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: to58(who), blockhash: value.blockhash }) });
+    const r = await fetch("/gameboy/drip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: to58(who), blockhash: value.blockhash, small: true }) });
     const id = r.ok ? await rpc("devnet", "sendTransaction", (await r.json()).transaction, { encoding: "base64", preflightCommitment: "confirmed" }) : await rpc("devnet", "requestAirdrop", to58(who), 1e9);
     const end = await landed("devnet", id);
     if (who === me) { await quietly(look); say(end === "in" ? "You have free test SOL." : "The faucet is slow. It may still come.") }
   } catch { if (who === me) say("No free test SOL right now. Copy your address, and ask at", true, ["faucet.solana.com", "https://faucet.solana.com"]) }
   finally { $("drop").disabled = false }
-};
-for (const b of document.querySelectorAll("[data-net]")) b.onclick = () => { if (b.dataset.net !== net && !busy && mode !== "run") { net = b.dataset.net; localStorage.setItem("run-net", net); open() } };
+}
+$("drop").onclick = () => { gift = drip() };
 const tabs = [$("tab-today"), $("tab-ever")];
 function choose(tab) { list = tab.id.slice(4); for (const t of tabs) { t.setAttribute("aria-selected", t === tab); t.tabIndex = t === tab ? 0 : -1 } $("scores").setAttribute("aria-labelledby", tab.id); showlist() }
 for (const t of tabs) { t.onclick = () => choose(t); t.onkeydown = e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); const o = tabs[1 - tabs.indexOf(t)]; choose(o); o.focus() } } }
@@ -292,8 +344,9 @@ addEventListener("keydown", e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, textarea")) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (mode === "run") { if (k === "Escape" || k === "p") { e.preventDefault(); return hold() } if (KEYS[k]) { e.preventDefault(); if (!e.repeat) act(KEYS[k]) } else if (k === "ArrowDown") e.preventDefault(); return }
+  if (above) { if (k === "Escape") { above = null; arrange() } return }
   if (e.repeat || e.target.closest?.("a, button") && e.target.id !== "again" && e.target.id !== "play") return;
-  if (k === " " || k === "Enter") { if (scrollY > innerHeight * .6) return; e.preventDefault(); if (mode === "paused") resume(); else if (mode === "menu" || mode === "over") play() }
+  if (k === " " || k === "Enter") { e.preventDefault(); if (mode === "paused") resume(); else if ((mode === "menu" || mode === "over") && under !== "pick") play() }
 });
 let finger = null;
 $("game").addEventListener("pointerdown", e => { if (e.target.closest("button, a")) return; finger = { id: e.pointerId, x: e.clientX, y: e.clientY, done: false }; if (mode === "run") e.preventDefault() });
@@ -336,15 +389,15 @@ function move(d) {
   $("score").textContent = mode === "menu" || mode === "over" ? "" : many(g.run.score);
   draw?.({ at: g.p + (g.dead && g.why === "crate" ? -Math.min(g.dead * 2.2, .9) : 0), track: g.run.track, time, rat, crumbs: g.crumbs.map(c => ({ at: [c.x, c.y, c.z], size: c.size * clamp((.6 - c.age) * 4 + (g.dead ? 2 : 0)), colour: c.colour })), eaten: (i, lane) => g.eaten.has(i * 3 + lane), snapped: g.snapped, shake: g.shake, speed: clamp((v - 7.5) / 8), lean: still ? 0 : g.lean });
 }
-async function open() {
-  search++; lamports = null; board = null; me = null; best = 0; $("balance").textContent = "…"; $("list").replaceChildren(); $("none").hidden = false; $("none").textContent = "Loading…"; say("");
-  for (const b of document.querySelectorAll("[data-net]")) b.setAttribute("aria-pressed", b.dataset.net === net);
+async function open(go) {
+  const at = ++search; lamports = null; board = null; me = null; best = 0; gift = null; $("balance").textContent = "…"; $("list").replaceChildren(); $("none").hidden = false; $("none").textContent = "Loading…"; say("");
   table = await own(program(net), text("board"));
-  try { await key(); mine = await own(program(net), text("run"), me); wallet() } catch {
-    me = null; say("This browser can’t make a Solana key. You can still play and watch.", true); $("balance").textContent = "No key"; for (const id of ["copy", "drop", "save"]) $(id).disabled = true;
+  if (way) try { if (way === "wallet") { me = Uint8Array.from(theirs.account.publicKey); seed = null } else await key(); mine = await own(program(net), text("run"), me); wallet() } catch {
+    me = null; say("This browser can’t make a Solana key. You can still play and watch.", true); $("balance").textContent = "No key";
   }
-  music(false); menu(); ready = null;
-  try { await look() } catch { $("none").textContent = "I can’t reach Solana right now." }
+  if (at !== search) return;
+  music(false); menu(); ready = null; named(); if (go) go();
+  try { await look() } catch { if (at === search || !board) $("none").textContent = "I can’t reach Solana right now." }
   // A run from before that never got sent
   try { const k = JSON.parse(localStorage.getItem("run-kept")); if (mode === "menu" && me && k && k.player === to58(me) && k.day >= today() - 1 && replay(seedOf(me, k.day), from64(k.tape)) === k.score && k.score > (board?.mine?.best ?? 0)) { ready = k; mode = "over"; best = Math.max(best, k.score); $("got").textContent = many(k.score); $("gap").textContent = "Your last run isn’t on Solana yet."; $("gap").classList.remove("new"); offer(k.score); panes("over") } } catch {}
 }
@@ -354,10 +407,19 @@ async function shared() {
   if (!who || who.length !== 32) return;
   try {
     const { value } = await rpc(net, "getAccountInfo", to58(await own(program(net), text("run"), who)), { encoding: "base64", commitment: "confirmed" });
-    if (!value) return say("That player has no scores yet.");
+    if (!value) { sheet("best"); return remark("That player has no scores yet.") }
     const r = record(from64(value.data[0])); await watch(who, r.best, r.bestDay);
-  } catch (e) { wrong(e) }
+  } catch (e) { sheet("best"); wrong(e, remark) }
+}
+/** The wallet from last time, if it still says yes without asking. It may take a moment to show up. */
+async function again() {
+  const name = localStorage.getItem("run-wallet");
+  for (let i = 0; i < 10; i++) { const w = wallets().find(w => w.name === name); if (w) return connect(w, true, change).catch(() => null); await pause(100) }
+  return null;
 }
 window.Game = { get g() { return g }, get mode() { return mode }, get busy() { return busy }, get me() { return me && to58(me) }, get board() { return board }, act, robot, move, draw };
+fresh(nobody, today(), []); mode = "menu"; $("score").textContent = "";
+if (way === "wallet") { theirs = await again(); if (!theirs) { way = null; localStorage.removeItem("run-way") } }
 menu(); requestAnimationFrame(tick); await open(); shared(); addEventListener("hashchange", shared);
 setInterval(() => { if (!document.hidden && !busy && mode !== "run") quietly(look) }, 20000);
+setInterval(() => { if (!document.hidden && !busy && above === "purse") quietly(look) }, 4000);   // while they wait for SOL to come in
