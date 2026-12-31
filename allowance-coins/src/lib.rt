@@ -1,0 +1,107 @@
+//! An allowance in coins instead of SOL. The agent's own key can move so many a day and no more, and only the owner can change that.
+//! It takes coins of both token programs, but none that can take a fee or be taken back.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+pub mod rules;
+
+use rat_sdk::{instructions, pda, refuse, same, state, state::State, system, sysvar, tokens, Address, Args, Input, I64, U64};
+use rules::{after_spend, after_take, day_after, signed_by};
+
+pub const WRONG_ADDRESS: u64 = 13;
+
+state! {
+    /// Its address comes from "allowance", the owner, the agent and `coins`.
+    pub struct Allowance = 1 {
+        owner: Address,
+        agent: Address,
+        /// The token account that this program holds the coins in. Anyone can add to it with a plain transfer.
+        coins: Address,
+        bump: [u8; 1],
+        /// The most that can leave in a day. 0 stops the agent.
+        most: U64,
+        /// When the last day began, and what has left since. A day begins with the first payment after the last one ended.
+        day: I64,
+        spent: U64,
+    }
+}
+
+instructions! {
+    0 => open,
+    1 => pay,
+    2 => set,
+    3 => close,
+}
+
+/// Makes an allowance for an agent. `coins` is a token account that already belongs to the allowance's address.
+/// accounts: [owner: signer mut, allowance: mut, agent, coins, token, system]
+/// data: [most: u64]
+fn open(input: Input<6>) -> Result<(), u64> {
+    let [mut owner, mut allowance, agent, coins, token, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let most = args.u64()?;
+    args.end()?;
+    let (o, a, c) = (*owner.key(), *agent.key(), *coins.key());
+    let (address, bump) = pda::find(&[b"allowance", &o, &a, &c], input.program)?;
+    if !same(allowance.key(), &address) { return Err(refuse(WRONG_ADDRESS)); }
+    if !same(tokens::program(&token)?.holding(&coins)?.authority, &address) { return Err(refuse(WRONG_ADDRESS)); }
+    system::create(&mut owner, &mut allowance, Allowance::SPACE, input.program, &[&[b"allowance", &o, &a, &c, &[bump]]])?;
+    allowance.store(input.program, Allowance { owner: o, agent: a, coins: c, bump: [bump], most: U64::new(most), day: I64::new(0), spent: U64::new(0) })
+}
+
+/// The agent pays someone, if there's enough left for today.
+/// accounts: [agent: signer, allowance: mut, coins: mut, to: mut, mint, token]
+/// data: [amount: u64]
+fn pay(input: Input<6>) -> Result<(), u64> {
+    let [agent, mut allowance, mut coins, mut to, mut mint, token] = input.accounts;
+    let mut args = Args::new(input.data);
+    let amount = args.u64()?;
+    args.end()?;
+    let s = allowance.load_mut::<Allowance>(input.program)?;
+    let answer = signed_by(agent.is_signer(), same(agent.key(), &s.agent));
+    if answer != 0 { return Err(refuse(answer)); }
+    if !same(coins.key(), &s.coins) { return Err(refuse(WRONG_ADDRESS)); }
+
+    let program = tokens::program(&token)?;
+    let now = sysvar::clock().time;
+    let spent = after_spend(now, s.day.get(), s.spent.get(), amount, s.most.get()).map_err(refuse)?;
+    after_take(amount, program.holding(&coins)?.amount).map_err(refuse)?;
+    s.day.set(day_after(now, s.day.get()));
+    s.spent.set(spent);
+    let (o, a, c, bump) = (s.owner, s.agent, s.coins, s.bump);
+    program.transfer(&mut coins, &mut mint, &mut to, &mut allowance, amount, &[&[b"allowance", &o, &a, &c, &bump]])
+}
+
+/// The owner changes how much can leave in a day.
+/// accounts: [owner: signer, allowance: mut]
+/// data: [most: u64]
+fn set(input: Input<2>) -> Result<(), u64> {
+    let [owner, mut allowance] = input.accounts;
+    let mut args = Args::new(input.data);
+    let most = args.u64()?;
+    args.end()?;
+    let s = allowance.load_mut::<Allowance>(input.program)?;
+    let answer = signed_by(owner.is_signer(), same(owner.key(), &s.owner));
+    if answer != 0 { return Err(refuse(answer)); }
+    s.most.set(most);
+    Ok(())
+}
+
+/// The owner takes everything back, and the agent can't pay any more.
+/// accounts: [owner: signer mut, allowance: mut, coins: mut, to: mut, mint, token]
+/// data: []
+fn close(input: Input<6>) -> Result<(), u64> {
+    let [mut owner, mut allowance, mut coins, mut to, mut mint, token] = input.accounts;
+    Args::new(input.data).end()?;
+    let s = allowance.load_mut::<Allowance>(input.program)?;
+    let answer = signed_by(owner.is_signer(), same(owner.key(), &s.owner));
+    if answer != 0 { return Err(refuse(answer)); }
+    if !same(coins.key(), &s.coins) { return Err(refuse(WRONG_ADDRESS)); }
+    let (o, a, c, bump) = (s.owner, s.agent, s.coins, s.bump);
+    let seeds: [&[u8]; 5] = [b"allowance", &o, &a, &c, &bump];
+    let program = tokens::program(&token)?;
+    let all = program.holding(&coins)?.amount;
+    program.transfer(&mut coins, &mut mint, &mut to, &mut allowance, all, &[&seeds])?;
+    program.close(&mut coins, &mut owner, &mut allowance, &[&seeds])?;
+    allowance.close(&mut owner);
+    Ok(())
+}
