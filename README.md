@@ -100,6 +100,14 @@ Rattle's compiler can only make programs for x86-64 Linux so far, so building fo
 
 Being accepted by the compiler isn't a proof. Only [what is listed here](#what-is-proven) is proven, from copies with contracts that CI checks are the same code.
 
+## Change a program without breaking it
+
+```sh
+npx rat-sdk twin old.so new.so
+```
+
+This runs your own LiteSVM tests against two builds at once, such as one in Anchor and one in rat-sdk, and shows the first thing that they do differently. [How it helped us move hopSOL](https://ratsdk.fun/twin/). It covers what your tests send, and isn't a proof.
+
 ## Call it from TypeScript
 
 ```sh

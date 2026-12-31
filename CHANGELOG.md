@@ -10,7 +10,7 @@ For programs that use many accounts, such as ones that swap through Jupiter. [ho
 - `start` fills in a new account in place, for a state that is too big for the stack.
 - `address("…")`: addresses as text, worked out when you build.
 
-## The npm package 0.5.0, not released yet
+## The npm package 0.5.0
 
 - `npx rat-sdk twin old.so new.so` runs your tests against two builds of a program at once, and shows the first thing that they do differently.
 
