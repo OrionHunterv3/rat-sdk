@@ -1,0 +1,202 @@
+//! A lottery that runs by itself, round after round. Anyone buys tickets, anyone may draw, and the winner gets the pot in the same transaction.
+//!
+//! The first ticket of a round starts its clock. When the time is up somebody calls `close`, which only writes down the slot.
+//! The luck is the hash of the first block after that, so it doesn't exist yet when the sales end.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod luck;
+mod rules;
+
+use rat_sdk::{instructions, pda, refuse, same, state, state::State, system, sysvar, Address, Args, Input, U32, U64};
+use rules::*;
+
+/// How many people can play in one round. Each can have many tickets.
+pub const SEATS: usize = 24;
+/// From 0.001 SOL, so that a prize is never too small for Solana to pay out, up to 1,000 SOL.
+const LEAST_PRICE: u64 = 1_000_000;
+const MOST_PRICE: u64 = 1_000_000_000_000;
+/// Tickets in one purchase, and for one person in a round.
+const MOST_TICKETS: u64 = 1_000;
+/// Solana remembers 512 blocks. After this many slots a round that nobody drew can be closed again.
+const FORGOTTEN: u64 = 600;
+
+state! {
+    /// Its address comes from "lottery", its maker and a number that they choose.
+    pub struct Lottery = 1 {
+        maker: Address,
+        id: U32,
+        price: U64,
+        minutes: U32,
+        /// The percent of each pot that the maker keeps, and what they have kept but not taken yet.
+        cut: U32,
+        kept: U64,
+        round: U32,
+        /// When the sales end, in seconds since 1970. 0 before the first ticket.
+        ends: U64,
+        /// The slot in which the sales were closed. 0 before that.
+        closed: U64,
+        tickets: U32,
+        players: U32,
+        who: [Address; SEATS],
+        count: [U32; SEATS],
+        /// The round before this one, so that anyone can check it.
+        last_winner: Address,
+        last_prize: U64,
+        last_tickets: U32,
+        last_slot: U64,
+        last_luck: U64,
+    }
+}
+
+instructions! {
+    0 => open,
+    1 => buy,
+    2 => close,
+    3 => draw,
+    4 => take,
+    5 => shut,
+}
+
+/// Makes a lottery.
+/// accounts: [maker: signer mut, lottery: mut, system]
+/// data: [id: u32, price: u64, minutes: u32, cut: u32]
+fn open(input: Input<3>) -> Result<(), u64> {
+    let [mut maker, mut lottery, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let id = u32::from_le_bytes(*args.bytes::<4>()?);
+    let price = args.u64()?;
+    let minutes = u32::from_le_bytes(*args.bytes::<4>()?);
+    let cut = u32::from_le_bytes(*args.bytes::<4>()?);
+    args.end()?;
+    if !maker.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    if price < LEAST_PRICE || price > MOST_PRICE || minutes == 0 || minutes > 43_200 || cut > 10 { return Err(refuse(BAD_NUMBER)); }
+    let who = *maker.key();
+    let (address, bump) = pda::find(&[b"lottery", &who, &id.to_le_bytes()], input.program)?;
+    if !same(lottery.key(), &address) { return Err(refuse(WRONG_ACCOUNT)); }
+    system::create(&mut maker, &mut lottery, Lottery::SPACE, input.program, &[&[b"lottery", &who, &id.to_le_bytes(), &[bump]]])?;
+    lottery.store(input.program, Lottery {
+        maker: who, id: U32::new(id), price: U64::new(price), minutes: U32::new(minutes), cut: U32::new(cut), kept: U64::new(0),
+        round: U32::new(1), ends: U64::new(0), closed: U64::new(0), tickets: U32::new(0), players: U32::new(0),
+        who: [[0; 32]; SEATS], count: [U32::new(0); SEATS],
+        last_winner: [0; 32], last_prize: U64::new(0), last_tickets: U32::new(0), last_slot: U64::new(0), last_luck: U64::new(0),
+    })
+}
+
+/// Buys tickets for the round that is on. `round` is the one that the player saw, so nobody ends up in another.
+/// accounts: [player: signer mut, lottery: mut, system]
+/// data: [round: u32, tickets: u64]
+fn buy(input: Input<3>) -> Result<(), u64> {
+    let [mut player, mut lottery, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let round = u32::from_le_bytes(*args.bytes::<4>()?);
+    let amount = args.u64()?;
+    args.end()?;
+    if !player.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    if amount == 0 || amount > MOST_TICKETS { return Err(refuse(BAD_NUMBER)); }
+    let now = sysvar::clock().time as u64;
+    let l = lottery.load_mut::<Lottery>(input.program)?;
+    if round != l.round.get() { return Err(refuse(SALES_OVER)); }
+    may_buy(now, l.ends.get(), l.closed.get()).map_err(refuse)?;
+    let players = l.players.get() as usize;
+    let mut seat = 0;
+    while seat < players && !same(&l.who[seat], player.key()) { seat += 1; }
+    if seat == SEATS { return Err(refuse(FULL)); }
+    if seat == players {
+        l.who[seat] = *player.key();
+        l.count[seat].set(0);
+        l.players.set(players as u32 + 1);
+    }
+    let has = l.count[seat].get() as u64 + amount;
+    if has > MOST_TICKETS { return Err(refuse(BAD_NUMBER)); }
+    l.count[seat].set(has as u32);
+    l.tickets.set(l.tickets.get() + amount as u32);
+    if l.ends.get() == 0 { l.ends.set(now + l.minutes.get() as u64 * 60); }
+    let cost = l.price.get() * amount;
+    system::transfer(&mut player, &mut lottery, cost)
+}
+
+/// Ends the sales once the time is up. Anyone may send this.
+/// accounts: [lottery: mut]
+/// data: []
+fn close(input: Input<1>) -> Result<(), u64> {
+    let [mut lottery] = input.accounts;
+    Args::new(input.data).end()?;
+    let clock = sysvar::clock();
+    let l = lottery.load_mut::<Lottery>(input.program)?;
+    if l.ends.get() == 0 || (clock.time as u64) < l.ends.get() { return Err(refuse(STILL_OPEN)); }
+    // A second time only if nobody drew it while Solana still knew the block.
+    if l.closed.get() != 0 && clock.slot <= l.closed.get() + FORGOTTEN { return Err(refuse(SALES_OVER)); }
+    l.closed.set(clock.slot);
+    Ok(())
+}
+
+/// Draws the winner, pays them and starts the next round. Anyone may send this. It has to name the right winner.
+/// accounts: [lottery: mut, winner: mut]
+/// data: []
+fn draw(input: Input<2>) -> Result<(), u64> {
+    let [mut lottery, mut winner] = input.accounts;
+    Args::new(input.data).end()?;
+    let l = lottery.load_mut::<Lottery>(input.program)?;
+    let slot = l.closed.get();
+    if slot == 0 { return Err(refuse(STILL_OPEN)); }
+    let luck = luck::after(slot).map_err(refuse)?;
+    let tickets = l.tickets.get();
+    let mut ticket = pick(luck, tickets as u64).map_err(refuse)?;
+    let mut seat = 0;
+    while seat < SEATS && ticket >= l.count[seat].get() as u64 {
+        ticket -= l.count[seat].get() as u64;
+        seat += 1;
+    }
+    if seat == SEATS || !same(&l.who[seat], winner.key()) { return Err(refuse(NOT_WINNER)); }
+    let (prize, kept) = share(l.price.get() * tickets as u64, l.cut.get() as u64).map_err(refuse)?;
+    l.kept.set(l.kept.get() + kept);
+    l.last_winner = l.who[seat];
+    l.last_prize.set(prize);
+    l.last_tickets.set(tickets);
+    l.last_slot.set(slot);
+    l.last_luck.set(luck);
+    l.round.set(l.round.get() + 1);
+    l.ends.set(0);
+    l.closed.set(0);
+    l.tickets.set(0);
+    l.players.set(0);
+    l.who = [[0; 32]; SEATS];
+    l.count = [U32::new(0); SEATS];
+    pay(&mut lottery, &mut winner, prize)
+}
+
+/// Gives the maker what they kept.
+/// accounts: [maker: signer mut, lottery: mut]
+/// data: []
+fn take(input: Input<2>) -> Result<(), u64> {
+    let [mut maker, mut lottery] = input.accounts;
+    Args::new(input.data).end()?;
+    let l = lottery.load_mut::<Lottery>(input.program)?;
+    if !maker.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    if !same(&l.maker, maker.key()) { return Err(refuse(NOT_MAKER)); }
+    let kept = l.kept.get();
+    l.kept.set(0);
+    pay(&mut lottery, &mut maker, kept)
+}
+
+/// Deletes a lottery and gives its maker what is in it. Only between two rounds, when nobody has a ticket.
+/// accounts: [maker: signer mut, lottery: mut]
+/// data: []
+fn shut(input: Input<2>) -> Result<(), u64> {
+    let [mut maker, lottery] = input.accounts;
+    Args::new(input.data).end()?;
+    let l = lottery.load::<Lottery>(input.program)?;
+    if !maker.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    if !same(&l.maker, maker.key()) { return Err(refuse(NOT_MAKER)); }
+    if l.tickets.get() != 0 { return Err(refuse(STILL_OPEN)); }
+    lottery.close(&mut maker);
+    Ok(())
+}
+
+/// The lottery's account belongs to this program, so it can move its lamports itself.
+fn pay(from: &mut rat_sdk::Account, to: &mut rat_sdk::Account, lamports: u64) -> Result<(), u64> {
+    let (left, more) = (from.lamports().checked_sub(lamports), to.lamports().checked_add(lamports));
+    from.set_lamports(left.ok_or_else(|| refuse(BAD_NUMBER))?);
+    to.set_lamports(more.ok_or_else(|| refuse(BAD_NUMBER))?);
+    Ok(())
+}

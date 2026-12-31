@@ -1,0 +1,41 @@
+//! Luck that nobody knows in advance: the hash of the first block after a slot.
+//!
+//! The validator that makes that block could skip it if it doesn't like the hash. For big prizes, use a VRF such as ORAO or Switchboard.
+use rat_sdk::Address;
+
+use crate::rules::{TOO_LATE, TOO_SOON};
+
+unsafe extern "C" {
+    fn sol_get_sysvar(id: *const Address, out: *mut Seen, offset: u64, length: u64) -> u64;
+}
+
+/// One line of Solana's list of the last 512 blocks, newest first.
+#[repr(C)]
+struct Seen {
+    slot: u64,
+    hash: [u8; 32],
+}
+
+/// SysvarS1otHashes111111111111111111111111111
+const HASHES: Address = [
+    6, 167, 213, 23, 25, 47, 10, 175, 198, 242, 101, 227, 251, 119, 204, 122,
+    218, 130, 197, 41, 208, 190, 59, 19, 110, 45, 0, 85, 32, 0, 0, 0,
+];
+
+/// The error is one for `refuse`.
+pub fn after(slot: u64) -> Result<u64, u64> {
+    let mut line = Seen { slot: 0, hash: [0; 32] };
+    let read = |i: u64, line: &mut Seen| unsafe { sol_get_sysvar(&HASHES, line, 8 + 40 * i, 40) } == 0;
+    if !read(0, &mut line) || line.slot <= slot { return Err(TOO_SOON); }
+    // Without skipped slots it is exactly here. Each skipped one puts it nearer to the front.
+    let mut i = line.slot - slot - 1;
+    if i >= 511 { return Err(TOO_LATE); }
+    loop {
+        if read(i, &mut line) && line.slot > slot {
+            let h = line.hash;
+            return Ok(u64::from_le_bytes([h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]]));
+        }
+        if i == 0 { return Err(TOO_SOON); }
+        i -= 1;
+    }
+}

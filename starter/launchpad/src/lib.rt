@@ -1,0 +1,165 @@
+//! A launchpad. Anyone makes a coin with one transaction, and it trades at once. When the curve has sold out, it becomes a pool that nobody can empty.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod rules;
+
+use rat_sdk::{instructions, pda, refuse, same, state, state::State, system, sysvar, token, Address, Args, Input, U32, U64};
+use rules::*;
+
+/// How many of the last prices a coin remembers, for its chart.
+pub const PRICES: usize = 40;
+
+state! {
+    /// Its address comes from "coin" and the mint's. It holds the SOL.
+    pub struct Coin = 1 {
+        maker: Address,
+        mint: Address,
+        vault: Address,
+        bump: [u8; 1],
+        /// 1 once the curve has sold out.
+        pool: [u8; 1],
+        /// Letters, digits and spaces, then zeros.
+        name: [u8; 24],
+        ticker: [u8; 8],
+        made: U64,
+        sol: U64,
+        tokens: U64,
+        /// The fees that the maker hasn't taken yet.
+        fees: U64,
+        trades: U32,
+        /// What a billion tokens cost after each trade, in lamports. The newest is at `trades % PRICES`.
+        prices: [U32; PRICES],
+    }
+}
+
+instructions! {
+    0 => make,
+    1 => buy_some,
+    2 => sell_some,
+    3 => take,
+}
+
+/// `text` has to start with a letter or digit, and be zeros after its end.
+fn plain(text: &[u8], ticker: bool) -> bool {
+    let mut ended = false;
+    let mut before = b' ';
+    for &c in text {
+        if c == 0 { ended = true; continue; }
+        let ok = c.is_ascii_uppercase() || c.is_ascii_digit() || (!ticker && (c.is_ascii_lowercase() || (c == b' ' && before != b' ')));
+        if ended || !ok { return false; }
+        before = c;
+    }
+    text[0] != 0
+}
+
+/// What a billion tokens cost now, in lamports, up to 4.29 SOL.
+fn price(sol: u64, tokens: u64) -> u32 {
+    (sol * 100_000 / (tokens / 10_000_000_000)).min(u32::MAX as u64) as u32
+}
+
+/// Makes a coin, and all its tokens. `id` is a number that this maker hasn't used yet.
+/// accounts: [maker: signer mut, mint: mut, coin: mut, vault: mut, token, system]
+/// data: [id: u32, name: 24 bytes, ticker: 8 bytes]
+fn make(input: Input<6>) -> Result<(), u64> {
+    let [mut maker, mut mint, mut coin, mut vault, _token, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let id = *args.bytes::<4>()?;
+    let name = *args.bytes::<24>()?;
+    let ticker = *args.bytes::<8>()?;
+    args.end()?;
+    if !maker.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    if !plain(&name, false) || !plain(&ticker, true) { return Err(refuse(BAD_NAME)); }
+    let (who, program) = (*maker.key(), input.program);
+    let (mint_key, mint_bump) = pda::find(&[b"mint", &who, &id], program)?;
+    let (coin_key, coin_bump) = pda::find(&[b"coin", &mint_key], program)?;
+    let (vault_key, vault_bump) = pda::find(&[b"vault", &mint_key], program)?;
+    if !same(mint.key(), &mint_key) || !same(coin.key(), &coin_key) || !same(vault.key(), &vault_key) { return Err(refuse(WRONG_ACCOUNT)); }
+    let coin_bump = [coin_bump];
+    let signs: [&[u8]; 3] = [b"coin", &mint_key, &coin_bump];
+    system::create(&mut maker, &mut mint, token::MINT_SPACE, &token::TOKEN, &[&[b"mint", &who, &id, &[mint_bump]]])?;
+    system::create(&mut maker, &mut vault, token::ACCOUNT_SPACE, &token::TOKEN, &[&[b"vault", &mint_key, &[vault_bump]]])?;
+    system::create(&mut maker, &mut coin, Coin::SPACE, program, &[&signs])?;
+    token::initialize_mint(&mut mint, 6, &coin_key)?;
+    token::initialize_account(&mut vault, &mut mint, &coin_key)?;
+    token::mint_to(&mut mint, &mut vault, &mut coin, SUPPLY, &[&signs])?;
+    token::end_minting(&mut mint, &mut coin, &[&signs])?;
+    let mut prices = [U32::new(0); PRICES];
+    prices[0] = U32::new(price(START_SOL, START_TOKENS));
+    coin.store(program, Coin {
+        maker: who, mint: mint_key, vault: vault_key, bump: coin_bump, pool: [0], name, ticker,
+        made: U64::new(sysvar::clock().time as u64), sol: U64::new(START_SOL), tokens: U64::new(START_TOKENS),
+        fees: U64::new(0), trades: U32::new(0), prices,
+    })
+}
+
+fn remember(c: &mut Coin, t: &Trade) {
+    c.sol.set(t.sol);
+    c.tokens.set(t.tokens);
+    c.fees.set(c.fees.get() + t.fee);
+    let n = c.trades.get().wrapping_add(1);
+    c.trades.set(n);
+    c.prices[n as usize % PRICES].set(price(t.sol, t.tokens));
+}
+
+/// Buys tokens. `to` is a token account for this coin.
+/// accounts: [user: signer mut, coin: mut, vault: mut, to: mut, token, system]
+/// data: [tokens: u64, most: u64]
+fn buy_some(input: Input<6>) -> Result<(), u64> {
+    let [mut user, mut coin, mut vault, mut to, _token, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let (amount, most) = (args.u64()?, args.u64()?);
+    args.end()?;
+    if !user.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    let c = coin.load_mut::<Coin>(input.program)?;
+    if !same(&c.vault, vault.key()) { return Err(refuse(WRONG_ACCOUNT)); }
+    let t = buy(c.pool[0] == 1, c.sol.get(), c.tokens.get(), amount, most).map_err(refuse)?;
+    remember(c, &t);
+    if c.pool[0] == 0 && t.tokens == END_TOKENS {
+        // The price stays where it is. From here on, the SOL is all really there.
+        c.pool = [1];
+        c.sol.set(t.sol - START_SOL);
+        c.tokens.set(POOL_TOKENS);
+    }
+    let (mint, bump) = (c.mint, c.bump);
+    system::transfer(&mut user, &mut coin, t.moved + t.fee)?;
+    token::transfer(&mut vault, &mut to, &mut coin, amount, &[&[b"coin", &mint, &bump]])
+}
+
+/// Sells tokens. The token program checks that `from` is the user's, and of this coin.
+/// accounts: [user: signer mut, coin: mut, vault: mut, from: mut, token]
+/// data: [tokens: u64, least: u64]
+fn sell_some(input: Input<5>) -> Result<(), u64> {
+    let [mut user, mut coin, mut vault, mut from, _token] = input.accounts;
+    let mut args = Args::new(input.data);
+    let (amount, least) = (args.u64()?, args.u64()?);
+    args.end()?;
+    if !user.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    let c = coin.load_mut::<Coin>(input.program)?;
+    if !same(&c.vault, vault.key()) { return Err(refuse(WRONG_ACCOUNT)); }
+    let t = sell(c.pool[0] == 1, c.sol.get(), c.tokens.get(), amount, least).map_err(refuse)?;
+    remember(c, &t);
+    token::transfer(&mut from, &mut vault, &mut user, amount, &[])?;
+    pay(&mut coin, &mut user, t.moved - t.fee)
+}
+
+/// Gives the maker their fees.
+/// accounts: [maker: signer mut, coin: mut]
+/// data: []
+fn take(input: Input<2>) -> Result<(), u64> {
+    let [mut maker, mut coin] = input.accounts;
+    Args::new(input.data).end()?;
+    if !maker.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    let c = coin.load_mut::<Coin>(input.program)?;
+    if !same(&c.maker, maker.key()) { return Err(refuse(NOT_MAKER)); }
+    let fees = c.fees.get();
+    c.fees.set(0);
+    pay(&mut coin, &mut maker, fees)
+}
+
+/// The coin's account belongs to this program, so it can move its lamports itself.
+fn pay(from: &mut rat_sdk::Account, to: &mut rat_sdk::Account, lamports: u64) -> Result<(), u64> {
+    let (left, more) = (from.lamports().checked_sub(lamports), to.lamports().checked_add(lamports));
+    from.set_lamports(left.ok_or_else(|| refuse(TOO_MUCH))?);
+    to.set_lamports(more.ok_or_else(|| refuse(TOO_MUCH))?);
+    Ok(())
+}

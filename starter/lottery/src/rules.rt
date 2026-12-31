@@ -1,0 +1,48 @@
+//! The lottery's rules. Rattle proves each `ensures` below, for every possible input.
+//! The lines with `#[total]` and `ensures` are for Rattle. The rest is what runs on Solana.
+
+pub const NOT_SIGNED: u64 = 10;
+pub const NOT_MAKER: u64 = 11;
+pub const WRONG_ACCOUNT: u64 = 12;
+pub const BAD_NUMBER: u64 = 13;
+pub const SALES_OVER: u64 = 14;
+pub const STILL_OPEN: u64 = 15;
+pub const FULL: u64 = 16;
+pub const TOO_SOON: u64 = 17;
+pub const TOO_LATE: u64 = 18;
+pub const NOT_WINNER: u64 = 19;
+
+/// Splits a pot into the winner's prize and what the maker keeps, which is `cut` percent.
+#[inline(always)]
+#[total]
+pub fn share(pot: u64, cut: u64) -> Result<(u64, u64), u64>
+    ensures nothing_lost { (s : _) → result ≡ Ok s → s.0 + s.1 ≡ pot }
+    ensures a_tenth_at_most { (s : _) → result ≡ Ok s → s.1 * 10 ≤ pot }
+{
+    let kept = (pot / 100).saturating_mul(cut);
+    if kept > pot / 10 { return Err(BAD_NUMBER); }
+    Ok((pot - kept, kept))
+}
+
+/// The ticket that wins.
+#[inline(always)]
+#[total]
+pub fn pick(luck: u64, tickets: u64) -> Result<u64, u64>
+    ensures a_sold_ticket { (n : _) → result ≡ Ok n → n < tickets }
+    ensures always_one { (code : _) → result ≡ Err code → tickets ≡ 0 }
+{
+    if tickets == 0 { return Err(BAD_NUMBER); }
+    Ok(luck % tickets)
+}
+
+/// Whether tickets can still be bought. `ends` is 0 until somebody buys the first one.
+#[inline(always)]
+#[total]
+pub fn may_buy(now: u64, ends: u64, closed: u64) -> Result<(), u64>
+    ensures never_after { (u : _) → result ≡ Ok u → closed ≡ 0 }
+    ensures in_time { (u : _) → result ≡ Ok u → (ends ≡ 0) ⊎ (now < ends) }
+{
+    if closed != 0 { return Err(SALES_OVER); }
+    if ends != 0 && now >= ends { return Err(SALES_OVER); }
+    Ok(())
+}
