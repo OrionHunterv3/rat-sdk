@@ -66,6 +66,7 @@ async function look() {
 function showlist() {
   if (!board) return;
   const rows = list === "today" ? board.day === today() ? board.today : [] : board.ever;
+  $("about").textContent = `${net === "devnet" ? "Free runs. Runs on Solana mainnet have their own list." : "Runs on Solana mainnet. Free runs have their own list."} A new day starts at 00:00 UTC.`;
   $("none").hidden = !!rows.length; $("none").textContent = list === "today" ? "Nobody has run today. Be the first." : "No scores yet. Be the first.";
   $("list").replaceChildren(...rows.map((p, i) => {
     const li = document.createElement("li"), n = document.createElement("i"), who = document.createElement("span"), score = document.createElement("b"), go = document.createElement("button"), address = to58(p.who);
