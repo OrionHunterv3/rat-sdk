@@ -50,6 +50,7 @@ function shapes() {
   make("jar", x => x.turn([[0, 0], [.5, 0], [.56, .06], [.56, .9], [.4, 1.06], [.4, 1.12]], 22).turn([[.46, 1.1], [.46, 1.3], [.42, 1.34], [0, 1.34]], 22, .5));
   make("pipe", x => x.turn([[.5, 0], [.5, 1]], 20).turn([[.6, .02], [.6, .12], [.5, .12]], 20, .7).turn([[.6, .88], [.6, .98], [.5, .98]], 20, .7));
   make("arch", x => { const n = 26; for (let i = 0; i < n; i++) { const p = (t, r) => { const a = t / n * Math.PI; return [Math.cos(a) * r, Math.sin(a) * r] }; for (const [r, s] of [[1, -1], [1.13, 1]]) { const [a, b] = p(i, r), [c, d] = p(i + 1, r), m = p(i + .5, s); x.quad([a, b, -.5], [c, d, -.5], [c, d, .5], [a, b, .5], [m[0], m[1], 0], s < 0 ? .8 : 1) } for (const z of [-.5, .5]) { const a = p(i, 1), b = p(i + 1, 1), c = p(i + 1, 1.13), d = p(i, 1.13); x.quad([...a, z], [...b, z], [...c, z], [...d, z], [0, 0, Math.sign(z)], 1.15) } } });
+  make("star", x => { const p = Array.from({ length: 10 }, (_, i) => { const a = i / 10 * 2 * Math.PI + Math.PI / 2, r = i % 2 ? .46 : 1; return [Math.cos(a) * r, Math.sin(a) * r, 0] }); for (const s of [-1, 1]) for (let i = 0; i < 10; i++) { const t = [[0, 0, s * .34], p[i], p[(i + 1) % 10]]; let n = unit(cross(t[1].map((v, k) => v - t[0][k]), t[2].map((v, k) => v - t[0][k]))); if (n[2] * s < 0) n = n.map(v => -v); x.tri(t, n) } });
   make("rock", x => { const A = 7, B = 10, p = (i, j) => { const u = i / A * Math.PI, v = j % B / B * 2 * Math.PI, r = .8 + .35 * hash((i === 0 || i === A ? i * 99 : i * 17 + j % B) + 3); return [Math.sin(u) * Math.cos(v) * r, Math.cos(u) * r * .7 + .25, Math.sin(u) * Math.sin(v) * r] }; for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) for (const t of [[p(i, j), p(i + 1, j), p(i + 1, j + 1)], [p(i, j), p(i + 1, j + 1), p(i, j + 1)]]) { let n = cross(t[1].map((v, k) => v - t[0][k]), t[2].map((v, k) => v - t[0][k])); if (dot(n, t[0].map((v, k) => v + t[1][k] + t[2][k])) < 0) n = n.map(v => -v); if (Math.hypot(...n) > 1e-6) x.tri(t, unit(n)) } });
   return s;
 }
@@ -115,7 +116,7 @@ export function stage(canvas) {
   let list = [];
   const add = (shape, model, tint, shine = .15, kind = 0, seed = 0, shadow = true) => list.push({ shape, model, tint, shine, kind, seed, shadow });
   function rat(r, time) {
-    const g = time * r.pace, air = r.air > 0, base = times(put(r.x, r.y, 0, 1, 1, 1, r.turn ?? 0, r.pitch ?? 0, r.roll ?? 0), put(0, 0, 0, r.wide ?? 1, r.tall ?? 1, r.wide ?? 1)), on = (shape, m, c, s = .8) => add(shape, times(base, m), r.hurt ? mixed(c, WHITE, .15) : c, s);
+    const g = time * r.pace, air = r.air > 0, flip = r.flip ?? 0, base = times(times(put(r.x, r.y + .5, 0, 1, 1, 1, r.turn ?? 0), times(put(0, 0, 0, 1, 1, 1, 0, flip), put(0, -.5, 0, 1, 1, 1, 0, r.pitch ?? 0, r.roll ?? 0))), put(0, 0, 0, r.wide ?? 1, r.tall ?? 1, r.wide ?? 1)), on = (shape, m, c, s = .8) => add(shape, times(base, m), r.hurt ? mixed(c, WHITE, .15) : c, s);
     const hop = air ? .1 : Math.abs(Math.sin(g)) * .09, bend = air ? -.12 : Math.sin(g * 2) * .06;
     on("ball", put(0, .5 + hop, .24, .43, .4, .56, 0, bend), RED); on("ball", put(0, .53 + hop, -.2, .35, .34, .46, 0, -bend), RED);
     const head = times(base, put(0, .68 + hop * .7, -.66, 1, 1, 1, 0, bend * .8 + (air ? .16 : 0))), h = (shape, m, c, s = .8) => add(shape, times(head, m), c, s);
@@ -128,6 +129,28 @@ export function stage(canvas) {
       for (const [z, wide, phase] of [[-.34, .22, 0], [.42, .3, 2.2]]) { const a = g + phase + (w > 0 ? .7 : 0), s = air ? (z < 0 ? -.3 : .35) : Math.sin(a) * .3, l = air ? .12 : Math.max(0, Math.cos(a)) * .16; on("ball", put(w * wide, .26 + hop * .5 + l * .5, z + s * .4, .1, .22, .13, 0, s * -1.4), DARK); on("ball", put(w * wide, .07 + l, z + s - .05, .085, .06, .15), PINK) }
     }
     for (let i = 0; i < 13; i++) { const t = i / 12, x = Math.sin(g * 1.1 - i * .5) * .24 * t, y = .47 + hop + Math.sin(t * 2.4) * .24 - t * .1; on("ball", put(x, y, .7 + i * .11, mix(.075, .026, t), mix(.075, .026, t), .13, Math.cos(g * 1.1 - i * .5) * -.8 * t), PINK, .5) }
+  }
+  /** The rat after a crash: on its bottom, facing the camera, with its head going round and stars above it. `r.dizzy` is how long it has been sitting there. */
+  function dizzy(r, time) {
+    const t = r.dizzy, sway = Math.sin(t * 2.6) * .07, base = times(put(r.x, r.y, 0, 1, 1, 1, Math.PI + (r.turn ?? 0), 0, sway), put(0, 0, 0, r.wide ?? 1, r.tall ?? 1, r.wide ?? 1)), on = (shape, m, c, s = .8) => add(shape, times(base, m), c, s);
+    on("ball", put(0, .42, .06, .45, .47, .42, 0, .12), RED); on("ball", put(0, .4, -.17, .31, .34, .25, 0, .12), PINK, .3); on("ball", put(0, .78, .03, .3, .28, .28), RED);
+    for (const w of [-1, 1]) {
+      on("ball", put(w * .3, .16, -.28, .15, .14, .27, w * -.35), DARK); on("ball", put(w * .4, .19, -.56, .13, .19, .075, w * -.3, -.2), PINK, .3);
+      for (const k of [-1, 0, 1]) on("ball", put(w * .4 + k * .07, .34 - Math.abs(k) * .02, -.6, .042), PINK, .3);
+      const hang = Math.sin(t * 2.6 + w) * .12; on("ball", put(w * .43, .5, -.1, .1, .25, .11, 0, .3, w * (.55 + hang)), DARK); on("ball", put(w * (.55 + hang * .2), .29, -.18, .085), PINK, .3);
+    }
+    const a = t * 3.4, head = times(base, put(Math.sin(a) * .09, 1.1, -.05 + Math.cos(a) * .05, 1.22, 1.22, 1.22, Math.sin(a) * .22, Math.cos(a) * .16 + .04, Math.sin(a) * -.26)), h = (shape, m, c, s = .8) => add(shape, times(head, m), c, s);
+    h("ball", put(0, 0, 0, .34, .31, .33), RED); h("ball", put(0, -.08, -.27, .19, .15, .2), RED); h("ball", put(0, -.03, -.47, .068), PINK);
+    h("ball", put(.05, -.2, -.35, .055, .1, .03, 0, .25, .12), rgb("#ff6f86"), .6);
+    for (const w of [-1, 1]) {
+      const flap = Math.sin(a + w) * .14; h("ball", put(w * .3, .25, .06, .24, .24, .06, w * -.15, .1, w * (-.3 + flap)), DARK); h("ball", put(w * .3, .25, .02, .17, .17, .045, w * -.15, .1, w * (-.3 + flap)), PINK, .2);
+      h("ball", put(w * .145, .09, -.245, .115, .125, .085, w * -.4), WHITE, .9);
+      for (const q of [-1, 1]) h("box", times(put(w * .165, .09, -.335, 1, 1, 1, w * -.4, 0, q * Math.PI / 4), put(0, -.075, 0, .036, .15, .03)), BLACK, .2);
+      for (const y of [-.05, -.1]) h("box", put(w * .27, y, -.36, .26, .011, .011, w * .2, 0, w * (y + .07) * 4), BLACK, 0);
+    }
+    for (let i = 0; i < 12; i++) { const u = i / 11, b = u * 2.1; on("ball", put(.2 + Math.sin(b) * .75, .08, .42 - (1 - Math.cos(b)) * .42, mix(.075, .03, u), mix(.075, .03, u), .1, b + .6), PINK, .5) }
+    const pop = smooth(0, .3, t);
+    for (let i = 0; i < 5; i++) { const b = i / 5 * 2 * Math.PI + t * 3.1, m = times(put(r.x + Math.cos(b) * .74, r.y + 1.78 + Math.sin(b + t) * .07, Math.sin(b) * .74), put(0, 0, 0, .15 * pop, .15 * pop, .15 * pop, t * 4 + i)); add("star", m, i % 2 ? WHITE : CHEESE, .3, 3) }
   }
   function side(i, z, l, x0) {
     const a = hash(i * 3 + 1), b = hash(i * 7 + 2), c = hash(i * 13 + 5), tint = l.props[Math.floor(hash(i * 5 + 9) * l.props.length)], w = i % 2 ? 1 : -1, x = w * (LANE * 1.5 + x0);
@@ -153,19 +176,23 @@ export function stage(canvas) {
     for (let i = first; i < at + 40; i++) {
       const row = scene.track.row(i), q = levelOf(i);
       if (i && i % 200 === 0) { for (const e of [-1, 1]) add("box", put(e * (LANE * 1.5 + .3), 0, z(i - 2), .5, 4.6, .5), RED, .8); add("box", put(0, 4.4, z(i - 2), LANE * 3 + 1.3, 1, .55), RED, .8) }
-      row.forEach((thing, lane) => {
+      const gone = scene.clear !== undefined && i < scene.clear ? 1 - smooth(0, .3, scene.fell) : 1;   // what's behind a crash makes room for it
+      if (gone > 0) row.forEach((thing, lane) => {
         const x = (lane - 1) * LANE;
-        if (thing === 1 && !(i < at - .2 && scene.eaten?.(i, lane))) { const y = .72 + Math.sin(time * 4 + i) * .07, a = time * 2.6 + i * .35, m = put(x, y, z(i), .66, .66, .66, a, .25); add("wedge", m, CHEESE, .5); for (const [X, Y, r] of [[.1, .13, .13], [.2, -.22, .1], [-.2, 0, .08]]) for (const s of [-1, 1]) add("ball", times(m, put(X, s * .295, Y, r, .03, r)), HOLE, .1, 0, 0, false) }
-        if (thing === 3) add("crate", put(x, 0, z(i), 1.02, 1.02, 1.02, (hash(i * 3 + lane) - .5) * .16), q.crate, .2);
-        if (thing === 2) { const shut = scene.snapped === i; add("base", put(x, 0, z(i)), WOOD, .15); add("bar", put(x, .16, z(i) + .1, 1, 1, 1, 0, shut ? -1.45 : -.28), STEEL, 1.2); for (const e of [-1, 0, 1]) add("box", put(x + e * .48, .2, z(i) + .5, .26, .05, .3), WARN, .4, 3); add("box", put(x, .2, z(i) - .1, .16, .2, 1.1), STEEL, 1) }
+        if (thing === 1 && !(i < at - .2 && scene.eaten?.(i, lane))) { const y = .72 + Math.sin(time * 4 + i) * .07, a = time * 2.6 + i * .35, m = put(x, y, z(i), .66 * gone, .66 * gone, .66 * gone, a, .25); add("wedge", m, CHEESE, .5); for (const [X, Y, r] of [[.1, .13, .13], [.2, -.22, .1], [-.2, 0, .08]]) for (const s of [-1, 1]) add("ball", times(m, put(X, s * .295, Y, r, .03, r)), HOLE, .1, 0, 0, false) }
+        if (thing === 3) add("crate", put(x, 0, z(i) - (scene.knock?.[0] === i && scene.knock[1] === lane ? scene.knock[2] * .5 : 0), 1.02 * gone, 1.02 * gone, 1.02 * gone, (hash(i * 3 + lane) - .5) * .16, scene.knock?.[0] === i && scene.knock[1] === lane ? -scene.knock[2] * .5 : 0), q.crate, .2);
+        if (thing === 2 && gone === 1) { const shut = scene.snapped === i; add("base", put(x, 0, z(i)), WOOD, .15); add("bar", put(x, .16, z(i) + .1, 1, 1, 1, 0, shut ? -1.45 : -.28), STEEL, 1.2); for (const e of [-1, 0, 1]) add("box", put(x + e * .48, .2, z(i) + .5, .26, .05, .3), WARN, .4, 3); add("box", put(x, .2, z(i) - .1, .16, .2, 1.1), STEEL, 1) }
       });
     }
-    if (scene.rat) rat(scene.rat, time);
-    for (const c of scene.crumbs ?? []) add("ball", put(c.at[0], c.at[1], c.at[2], c.size), c.colour ?? CHEESE, .3);
+    if (scene.rat) scene.rat.dizzy === undefined ? rat(scene.rat, time) : dizzy(scene.rat, time);
+    for (const c of scene.crumbs ?? []) add(c.star ? "star" : "ball", put(c.at[0], c.at[1], c.at[2], c.size, c.size, c.size, c.star ? c.at[1] * 5 : 0, 0, c.star ? c.at[0] * 4 : 0), c.colour ?? CHEESE, .3, c.star ? 3 : 0);
     // The camera runs behind, and leans into the turns.
     const aspect = w / h, tall = smooth(1.1, .55, aspect), r = scene.rat ?? { x: 0, y: 0 }, close = scene.close ?? 0, sx = Math.sin(time * 71) * (scene.shake ?? 0), sy = Math.cos(time * 83) * (scene.shake ?? 0), fast = scene.speed ?? 0;
     const eye = [mix(r.x * .62 + sx, r.x + 2.4 * Math.sin(time * .35 + .8), close), mix(3.35 + tall * 1 + r.y * .22 + sy, 1.7, close), mix(6.1 + tall * 2.2, 4.1, close)], to = [mix(r.x * .72, r.x * .9, close), mix(1.1 + r.y * .2, .75, close), mix(-7, -1.2, close)];
-    const P = lens(mix(.98, 1.2, fast) + tall * .14, aspect, .1, 170), view = look(eye, to, (scene.lean ?? 0) * -.05), see = times(P, view), bend = [Math.sin(at / 47) * .0016, .0021 + .0005 * Math.sin(at / 31), 0];
+    const high = scene.high ?? 0; to[1] = mix(to[1], -1.7 - tall * .9, high); to[2] = mix(to[2], -5.5, high);   // a menu covers the lower part, so the rat goes up
+    const fell = scene.down ?? 0, swing = Math.sin(time * .5) * .5 * fell;
+    [r.x + swing + sx, 2.1 + tall * .5 + sy, 4.9 + tall * 1.7].forEach((v, i) => { eye[i] = mix(eye[i], v, fell) }); [r.x, .98 - tall * .5, -.6].forEach((v, i) => { to[i] = mix(to[i], v, fell) });
+    const P = lens(mix(mix(.98, 1.2, fast), .82, fell) + tall * .14, aspect, .1, 170), view = look(eye, to, (scene.lean ?? 0) * -.05), see = times(P, view), bend = [Math.sin(at / 47) * .0016, .0021 + .0005 * Math.sin(at / 31), 0];
     const mid = [0, 0, -15], sun = times(new Float32Array([1 / 11, 0, 0, 0, 0, 1 / 24, 0, 0, 0, 0, -1 / 40, 0, 0, 0, 0, 1]), look(LIGHT.map((v, i) => mid[i] + v * 20), mid, 0)), line = (to[1] - eye[1]) / (to[2] - eye[2]) * 1.2 / Math.tan(.55) - .16;
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.viewport(0, 0, 2048, 2048); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(dark); gl.uniformMatrix4fv(D.see, false, sun);

@@ -18,7 +18,7 @@ let way = localStorage.getItem("run-way"), theirs = null;
 if (!WAYS[way]) way = localStorage.getItem("run-net") === "devnet" ? "free" : localStorage.getItem(NETS.mainnet.store + "-saved") ? "browser" : null;
 let net = WAYS[way] ?? "mainnet";
 const FEE = 5000, CLOCK = "SysvarC1ock11111111111111111111111111111111", BUDGET = from58("ComputeBudget111111111111111111111111111111");
-const text = s => new TextEncoder().encode(s), many = n => n.toLocaleString("en-US"), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const text = s => new TextEncoder().encode(s), many = n => n.toLocaleString("en-US"), clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t;
 const brief = address => `${address.slice(0, 4)}…${address.slice(-4)}`;
 function write(where, words, bad, ...links) {
   where.textContent = words; where.classList.toggle("bad", !!bad);
@@ -69,7 +69,7 @@ function showlist() {
   $("none").hidden = !!rows.length; $("none").textContent = list === "today" ? "Nobody has run today. Be the first." : "No scores yet. Be the first.";
   $("list").replaceChildren(...rows.map((p, i) => {
     const li = document.createElement("li"), n = document.createElement("i"), who = document.createElement("span"), score = document.createElement("b"), go = document.createElement("button"), address = to58(p.who);
-    n.textContent = i + 1; score.textContent = many(p.score); go.type = "button"; go.textContent = "Watch";
+    n.textContent = i + 1; n.className = `at${i + 1}`; score.textContent = many(p.score); go.type = "button"; go.textContent = "Watch";
     if (me && same(p.who, me)) { li.className = "you"; who.textContent = "You" } else { const c = document.createElement("code"); c.textContent = brief(address); c.title = address; who.append(c) }
     go.setAttribute("aria-label", `Watch the run in place ${i + 1}`); go.onclick = () => watch(p.who, p.score, list === "today" ? board.day : null);
     li.append(n, who, score, go); return li;
@@ -81,7 +81,7 @@ const draw = stage($("stage")), still = matchMedia("(prefers-reduced-motion: red
 if (!draw) $("how").textContent = "This browser can’t draw it. The game needs WebGL 2.", $("play").disabled = $("way-free").disabled = true;
 /** How many rows go by in a second. */
 const pace = at => 7.5 + 8.5 * (1 - Math.exp(-at / 750));
-let g = null, mode = "menu", queue = [], best = 0;
+let lift = 1, g = null, mode = "menu", queue = [], best = 0;
 const lookahead = .4;   // a row counts this much before the rat gets there, so a late turn still looks like a turn
 /** `moves` makes it a film: the rat does those, and nothing else. */
 function fresh(player, on, moves) {
@@ -92,15 +92,15 @@ const nobody = new Uint8Array(32);
 function menu() { mode = "menu"; const s = me ?? nobody, on = today(); fresh(s, on, [...movesOf(robot(seedOf(s, on), 500).tape)]); g.p = 0; panes(way ? "ready" : "pick") }
 let under = null, above = null;   // the pane that belongs to the game now, and the sheet on top of it
 function panes(show = null) { under = show; above = null; arrange() }
-function sheet(id) { if (mode === "run" || busy) return; above = id; arrange(); $("shut").textContent = under === "ready" ? "Play" : "Back"; $(id).querySelector("[data-shut]").focus({ preventScroll: true }) }
-function arrange() { for (const id of ["pick", "ready", "over", "paused", "film", "best", "purse"]) $(id).hidden = id !== (above ?? under); $("game").classList.toggle("on", mode === "run"); $("pocket").hidden = !way }
+function sheet(id) { if (mode === "run" || busy) return; above = id; arrange(); $("shut").textContent = under === "ready" ? "Play" : "Back"; ($(id).querySelector("[data-shut]") ?? $(id).querySelector("[data-close]")).focus({ preventScroll: true }) }
+function arrange() { for (const id of ["pick", "ready", "over", "paused", "film", "best", "purse"]) $(id).hidden = id !== (above ?? under); $("game").classList.toggle("on", mode === "run"); $("pocket").hidden = !way; $("game").classList.toggle("up", !!above) }
 function shut() { if (above === "purse" && under === "ready") return play(); above = null; arrange() }
 function play() {
   if (!draw || busy || !way) return;
   if (moved) { moved = false; return theirs ? open() : leave() }
   search++; day = today(); fresh(me ?? nobody, day); mode = "run"; panes(); marks(); sound(); music(true); banner(levelOf(0).name); document.activeElement?.blur();
 }
-function banner(words) { const b = $("banner"); b.textContent = words; b.classList.remove("go"); void b.offsetWidth; b.classList.add("go") }
+function banner(words, hit) { if (mode === "menu") return; const b = $("banner"); b.textContent = words; b.classList.toggle("hit", !!hit); b.classList.remove("go"); void b.offsetWidth; b.classList.add("go") }
 const marks = () => { best = Math.max(best, board?.mine?.best ?? 0); $("mark").textContent = best ? `Best ${many(best)}` : "" };
 /** What a button does. A move waits for the next row, and one more can wait behind it. */
 function act(move) {
@@ -129,9 +129,15 @@ function row() {
   if (r.at % LEVEL === 0 && mode === "run") { banner(levelOf(r.at).name); note([[523, 0], [659, .08], [784, .16], [1046, .24]], "square", .05, .3) }
 }
 function crash(why, i) {
-  g.dead = 1e-6; g.why = why; g.at = i; g.shake = still ? 0 : .5; g.slow = .0; g.combo = 0; if (why === "trap") g.snapped = i;
-  for (let n = 0; n < 26; n++) g.crumbs.push({ x: g.x, y: .8, z: -.4, vx: (Math.random() - .5) * 11, vy: 2 + Math.random() * 7, vz: Math.random() * 5 - 1, age: 0, size: .06 + Math.random() * .1, colour: n % 3 ? undefined : [1, 1, 1] });
-  if (mode !== "menu") { music(false); note([[190, 0], [120, .07], [60, .15]], "sawtooth", .16, .4); hiss(.35, .3); navigator.vibrate?.(60) }
+  g.dead = 1e-6; g.why = why; g.at = i; g.shake = still ? 0 : .75; banner(why === "trap" ? "Snap!" : "Bonk!", true); if (!still && mode !== "menu") { $("flash").classList.remove("go"); void $("flash").offsetWidth; $("flash").classList.add("go") } g.slow = .0; g.combo = 0; if (why === "trap") g.snapped = i;
+  for (let n = 0; n < 30; n++) g.crumbs.push({ x: g.x, y: .9, z: -.5, vx: (Math.random() - .5) * 13, vy: 2 + Math.random() * 8, vz: Math.random() * 6 - 1, age: 0, size: .07 + Math.random() * .12, star: n % 3 === 0, colour: n % 3 === 1 ? why === "crate" ? [.5, .24, .07] : [.6, .64, .7] : n % 2 ? undefined : [1, 1, 1] });
+  if (mode !== "menu") { music(false); note([[210, 0], [105, .05], [52, .1]], "sawtooth", .17, .3); note([[1250, 0]], "square", .05, .07); hiss(.4, .22); note([[420, .1], [560, .18], [740, .26], [900, .34]], "sine", .08, .12); navigator.vibrate?.([50, 480, 30]) }
+}
+/** A crash, in seconds: a stop for the hit, a somersault, and at DOWN the rat sits there and sees stars. */
+const HIT = still ? 0 : .07, DOWN = still ? .1 : .72;
+function thud() {
+  g.shake = still ? 0 : .22; for (let n = 0; n < 34; n++) { const a = n / 34 * 2 * Math.PI + Math.random() * .2, far = 2.2 + Math.random() * 2.6; g.crumbs.push({ x: g.x + Math.cos(a) * .4, y: .1, z: Math.sin(a) * .4, vx: Math.cos(a) * far, vy: .8 + Math.random() * 1.6, vz: Math.sin(a) * far, age: .5 + Math.random() * .25, size: .03 + Math.random() * .06, colour: [.95, .78, .5] }) }
+  if (mode !== "menu") { note([[92, 0], [58, .04]], "triangle", .3, .2); hiss(.18, .14); for (let k = 0; k < 3; k++) note([[1900 + k * 140, .3 + k * .34], [2350 + k * 140, .38 + k * .34]], "sine", .022, .08) }
 }
 /** The end of a run: a crash, or the end of the road. */
 function finish() {
@@ -140,12 +146,14 @@ function finish() {
   if (g.over) return; g.over = true; g.slow = 0; music(false);
   const score = g.run.score, was = best; mode = "over"; best = Math.max(best, score); marks();
   if (score > 0) keep({ player: to58(g.player), day: g.day, tape: to64(tapeOf(g.run.moves)), score });
-  $("got").textContent = many(score); $("gap").classList.toggle("new", score > was);
+  count(score); $("gap").classList.toggle("new", score > was);
   $("gap").textContent = g.run.at >= MOST ? "You got to the end of the road!" : score > was ? was ? `New best! ${many(score - was)} more than before.` : "Your first run." : `${many(was - score + 1)} more to beat your best.`;
   offer(score); panes("over"); $("again").focus({ preventScroll: true });
 }
 
 // ---- putting a score on Solana ----
+/** The score runs up to what it is. */
+function count(score) { const from = performance.now(), up = now => { if (mode !== "over") return; const t = still ? 1 : clamp((now - from) / 700); $("got").textContent = many(Math.round(score * (1 - (1 - t) ** 3))); if (t < 1) requestAnimationFrame(up) }; up(from) }
 let ready = null;
 /** The run that can be sent. It's kept, so that closing the page to get SOL doesn't lose it. */
 function keep(r) { ready = r; try { const old = JSON.parse(localStorage.getItem("run-kept")); if (old && old.player === r.player && old.day === r.day && old.score >= r.score) return } catch {} localStorage.setItem("run-kept", JSON.stringify(r)) }
@@ -272,6 +280,8 @@ $("cup").onclick = () => sheet("best"); for (const b of document.querySelectorAl
 $("switch").onclick = () => leave();
 function leave() { if (busy || mode === "run") return; way = null; theirs = null; localStorage.removeItem("run-way"); net = "mainnet"; $("found").hidden = true; picked(""); open() }
 
+for (const b of document.querySelectorAll("[data-close]")) b.onclick = () => { above = null; arrange() };
+
 // ---- how they want to play ----
 let gift = null, moved = false, picking = false;
 async function pick(which, go) {
@@ -377,17 +387,26 @@ function tick(now) {
 }
 function move(d) {
   time += d;
-  const v = pace(Math.max(0, g.p));
+  const v = pace(Math.max(0, g.p)), was = g.dead;
   if (!g.dead) { if (!g.over) g.p += v * d; aim(); while (!g.dead && !g.over && g.run.at <= g.p + lookahead) row() }
-  else { g.dead += d; if (g.dead > (still ? .3 : .85)) finish() }
+  else { g.dead += d; if (was < DOWN && g.dead >= DOWN) thud(); if (g.dead > DOWN + .55) finish() }
   const want = (g.lane - 1) * LANE, x = g.x; g.x += (want - g.x) * (1 - Math.exp(-d * 19)); const dx = d ? (g.x - x) / d / 60 : 0;
   g.lean += (clamp(dx * 2.5, -1, 1) - g.lean) * (1 - Math.exp(-d * 12)); g.shake *= Math.exp(-d * 6);
   let y = 0, q = 0; if (g.jump !== null) { q = (g.p - g.jump) / 2.2; if (q >= 1) { g.jump = null; g.squash = 1; q = 0 } else y = 1.75 * 4 * q * (1 - q) } g.squash *= Math.exp(-d * 11);
   for (const c of g.crumbs) { c.age += d; c.vy -= 17 * d; c.x += c.vx * d; c.y = Math.max(.05, c.y + c.vy * d); c.z += (c.vz + (g.dead || g.over ? 0 : v * .9)) * d } g.crumbs = g.crumbs.filter(c => c.age < .6 + (g.dead ? .6 : 0));
   const rat = { x: g.x, y, air: y, pace: g.over ? 0 : v * 1.55, roll: -clamp(dx * .9, -.3, .3), turn: -clamp(dx * 1.3, -.42, .42), pitch: q ? (.5 - q) * .5 : 0, wide: 1 + g.squash * .14, tall: 1 - g.squash * .2 };
-  if (g.dead) { const t = Math.min(g.dead, .7); rat.pace = 0; rat.hurt = true; if (g.why === "crate") { rat.y = Math.max(0, y + 5 * t - 11 * t * t); rat.pitch = -t * 5; rat.x += g.lean * -t * .6 } else { rat.tall = 1 - Math.min(t * 6, .55); rat.wide = 1 + Math.min(t * 6, .35); rat.y = 0 } }
-  $("score").textContent = mode === "menu" || mode === "over" ? "" : many(g.run.score);
-  draw?.({ at: g.p + (g.dead && g.why === "crate" ? -Math.min(g.dead * 2.2, .9) : 0), track: g.run.track, time, rat, crumbs: g.crumbs.map(c => ({ at: [c.x, c.y, c.z], size: c.size * clamp((.6 - c.age) * 4 + (g.dead ? 2 : 0)), colour: c.colour })), eaten: (i, lane) => g.eaten.has(i * 3 + lane), snapped: g.snapped, shake: g.shake, speed: clamp((v - 7.5) / 8), lean: still ? 0 : g.lean });
+  const fall = g.dead ? clamp((g.dead - HIT) / (DOWN - HIT)) : 0, sat = g.dead - DOWN;
+  if (g.dead) {
+    rat.pace = 0; rat.roll = rat.turn = rat.pitch = 0; rat.wide = rat.tall = 1;
+    if (g.dead < HIT) { rat.hurt = true; rat.air = 0; rat.y = y; rat.tall = 1.12; rat.wide = .9; g.from = y }
+    else if (sat < 0) { rat.hurt = g.dead < HIT + .06; rat.air = 1; rat.y = mix((g.from ?? 0), 0, fall) + 4 * 1.55 * fall * (1 - fall); rat.flip = fall * 2 * Math.PI; rat.turn = Math.PI * fall * fall }
+    else { const q = Math.min(sat / .22, 1), dent = Math.exp(-sat * 9) * Math.cos(sat * 26); rat.dizzy = sat; rat.y = sat < .22 ? 4 * .16 * q * (1 - q) : 0; rat.wide = 1 + dent * .22; rat.tall = 1 - dent * .3 }
+  }
+  $("score").textContent = mode === "menu" || mode === "over" || g.dead ? "" : many(g.run.score);
+  // The world moves on instead of the rat, so the crash happens where the camera is.
+  lift += ((mode === "menu" ? 1 : 0) - lift) * (1 - Math.exp(-d * 7));
+  const back = 1.45 * fall * (2 - fall), knock = g.dead && g.why === "crate" ? [g.at, g.run.lane, Math.exp(-g.dead * 7) * Math.sin(g.dead * 24)] : undefined;
+  draw?.({ high: lift, clear: g.dead ? g.at : undefined, fell: g.dead, down: g.dead ? clamp(fall) ** 2 * (3 - 2 * fall) : 0, knock,  at: g.p - back, track: g.run.track, time, rat, crumbs: g.crumbs.map(c => ({ at: [c.x, c.y, c.z], size: c.size * clamp((.6 - c.age) * 4 + (g.dead ? 2 : 0)), colour: c.colour, star: c.star })), eaten: (i, lane) => g.eaten.has(i * 3 + lane), snapped: g.snapped, shake: g.shake, speed: clamp((v - 7.5) / 8), lean: still ? 0 : g.lean });
 }
 async function open(go) {
   const at = ++search; lamports = null; board = null; me = null; best = 0; gift = null; $("balance").textContent = "…"; $("list").replaceChildren(); $("none").hidden = false; $("none").textContent = "Loading…"; say("");
