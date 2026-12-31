@@ -10,9 +10,11 @@ Needs Node 20.18 or newer, Rust and the Solana CLI.
 
 ```sh
 npx -y rat-sdk new NAME --blank   # small letters, digits and dashes
+npx -y rat-sdk new NAME --with limit,heir   # or a whole safe for SOL: limit, friends, lock, heir
 cd NAME
 npm install
 npm test                          # builds the program, then runs test.js in LiteSVM
+npx rat-sdk add limit             # later: puts one of those rules in src/rules.rt, and prints how to call it
 ```
 
 Without `--blank` you get a working SOL vault instead.
