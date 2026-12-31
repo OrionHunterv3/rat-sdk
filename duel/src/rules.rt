@@ -191,7 +191,7 @@ pub fn fight(a: &[u8], b: &[u8], luck: u32) -> End {
         let mut to = [0u8; 2];
         let mut me = 0;
         while me < 2 {
-            let (at, way) = (s[me].at(), s[me].way);
+            let (at, way, foe) = (s[me].at(), s[me].way, s[1 - me].at());
             let mut t = 0u8;
             while t < 3 {
                 let cell = at.wrapping_add(STEP[(way + t + 3) as usize & 3]);
@@ -207,6 +207,9 @@ pub fn fight(a: &[u8], b: &[u8], luck: u32) -> End {
                     }
                 }
                 seen[6 + t as usize] = open;
+                seen[20 + t as usize] = if free { apart(cell, foe) } else { 255 };
+                let (row, col) = (cell >> 4, cell & 15);
+                seen[23 + t as usize] = if free { row.min(15 - row).min(col.min(15 - col)).wrapping_sub(wall) } else { 0 };
                 t += 1;
             }
             let foe = &s[1 - me];

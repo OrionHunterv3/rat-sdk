@@ -1,4 +1,5 @@
 import { assemble, begin, move, think, CODE, BANK, TURNS } from "./model.js";
+import { LANGS, SEES, WHEN, DO, parse, compile, print, build } from "./compile.js";
 import { scene } from "./scene.js";
 import { to58, from58, to64, from64, same, own } from "../run/chain.js";
 
@@ -8,45 +9,50 @@ const say = (id, words, bad, ...links) => { const e = $(id); e.textContent = wor
 const pause = ms => new Promise(r => setTimeout(r, ms)), brief = a => `${a.slice(0, 4)}…${a.slice(-4)}`, luck = () => crypto.getRandomValues(new Uint32Array(1))[0], many = n => n.toLocaleString("en-US");
 
 // ---- the snakes to start from ----
-const way = (t, score) => `
-  ldxb r2, [r1 + ${t}]      ; is ${["left", "straight on", "right"][t]} free?
-  jeq r2, 0, no${t}
-${score(t)}
-  jle r3, r4, no${t}        ; not better than the best
-  mov64 r4, r3
-  mov64 r0, ${t}
-no${t}:`, all = score => `  mov64 r0, 1            ; the answer: straight on
-  mov64 r4, 0            ; the best score so far
-${[1, 0, 2].map(t => way(t, score)).join("\n")}
-  exit
-`;
-const START = {
-  Hungry: all(t => `  mov64 r3, 300\n  ldxb r5, [r1 + ${3 + t}]      ; steps to the cheese\n  sub64 r3, r5`),
-  Careful: all(t => `  ldxb r3, [r1 + ${6 + t}]      ; free cells around it\n  lsh64 r3, 3            ; room matters more\n  add64 r3, 300\n  ldxb r5, [r1 + ${3 + t}]      ; steps to the cheese\n  sub64 r3, r5`),
-  Shy: `  ; takes the first way that's free, and nothing more\n  mov64 r0, 1\n  ldxb r2, [r1 + 1]\n  jne r2, 0, done\n  mov64 r0, 0\n  ldxb r2, [r1 + 0]\n  jne r2, 0, done\n  mov64 r0, 2\ndone:\n  exit\n`,
-};
+const RULES = [{ when: "always", what: "cheese", much: 2 }, { when: "always", what: "room", much: 1 }], HUE = { cheese: "#b98500", room: "#2f7fd6", walls: "#8a6fd1", hunt: "#de4826", flee: "#1f9d8b" };
 const HOUSE = assemble([1, 0, 2].reduce((s, t) => s + `ldxb r2, [r1 + ${t}]\njeq r2, 0, +8\nldxb r3, [r1 + ${6 + t}]\nlsh64 r3, 2\nadd64 r3, 300\nldxb r5, [r1 + ${3 + t}]\nsub64 r3, r5\njle r3, r4, +2\nmov64 r4, r3\nmov64 r0, ${t}\n`, "mov64 r0, 1\nmov64 r4, 0\n") + "exit");
-let champion = { name: "House snake", code: HOUSE };
+let champion = { name: "rat-sdk’s snake", code: HOUSE };
 
-// ---- the editor ----
-const code = $("code"), marks = $("marks"); let rows = [], ran = new Set(), wrong = 0;
+// ---- your snake: blocks, code or assembly ----
+const code = $("code"), marks = $("marks"), kept = (() => { try { return JSON.parse(localStorage.getItem("pit-snake")) } catch { return null } })();
+// `from` is what you made it with last: the blocks, a language or assembly. The other tabs show the same snake.
+let mine = { from: "blocks", rules: RULES, lang: "ts", text: "" }, tab = "blocks", rows = [], ran = new Set(), wrong = 0, foe = null;
+const good = m => m && (m.from === "blocks" ? Array.isArray(m.rules) && m.rules.length <= 8 && m.rules.every(r => Object.hasOwn(WHEN, r.when) && Object.hasOwn(DO, r.what) && Number.isInteger(r.much) && r.much > 0 && r.much < 10) : (m.from === "asm" || Object.hasOwn(LANGS, m.from)) && typeof m.text === "string" && m.text.length < 6000);
+if (good(kept)) mine = kept;
+const TABS = { blocks: "Blocks", ...LANGS, asm: "Assembly" }, tree = m => m.from === "blocks" ? build(m.rules) : parse(m.text, m.from), asm = m => m.from === "asm" ? m.text : compile(tree(m)), saved = () => { try { localStorage.setItem("pit-snake", JSON.stringify(mine)) } catch {} };
 /** Which line each instruction is on. */
 const places = text => text.split("\n").flatMap((l, i) => l.replace(/(;|\/\/|#).*$/, "").replace(/^\s*[a-z_]\w*:/i, "").trim() ? [i] : []);
 function mark() { marks.replaceChildren(...code.value.split("\n").map((_, i) => { const s = document.createElement("span"); s.textContent = i + 1; s.className = i + 1 === wrong ? "bad" : ran.has(i) ? "ran" : ""; return s })); marks.scrollTop = code.scrollTop }
-function read() {
+function read(m = mine) {
   wrong = 0;
-  try { const c = assemble(code.value); say("note", `${c.length / 8} of ${CODE} instructions`); return c }
-  catch (e) { wrong = +(e.message.match(/^line (\d+)/)?.[1] ?? 0); say("note", e.message[0].toUpperCase() + e.message.slice(1) + ".", true); return null }
+  try { const c = assemble(asm(m)); say("note", `${c.length / 8} of ${CODE} Solana instructions`); return c }
+  catch (e) { const l = e.message.match(/^line (\d+)/); if (l && m.from === tab) wrong = +l[1]; say("note", /100 is the most/.test(e.message) ? "That’s more than 100 Solana instructions. Make it a little shorter." : e.message[0].toUpperCase() + e.message.slice(1) + ".", true); return null }
   finally { mark() }
 }
+function open(to) {
+  let text = "";
+  if (to !== "blocks") { if (to === mine.from) text = mine.text; else if (mine.from === "asm") return say("note", "Assembly can’t turn back into other code. Start from the blocks, or stay here.", true); else try { text = to === "asm" ? asm(mine) : print(tree(mine), to) } catch (e) { return read() } }
+  else if (mine.from !== "blocks") { if (mine.text.trim()) try { localStorage.setItem("pit-mine", JSON.stringify(mine)) } catch {} mine = { from: "blocks", rules: mine.rules ?? RULES }; saved() }
+  tab = to; ran = new Set(); $("blocks").hidden = to !== "blocks"; $("edit").hidden = to === "blocks"; if (to !== "blocks") { code.value = text; code.scrollTop = 0 } else cards();
+  for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.dataset.to === to); $("lang").textContent = LANGS[to] ?? (to === "asm" ? "assembly" : "snake"); read(); back();
+}
+/** Your own code stays, behind a button, when you go back to the blocks. */
+function back() { let m; try { m = JSON.parse(localStorage.getItem("pit-mine")) } catch {} $("tab-mine")?.remove(); if (!good(m) || tab !== "blocks") return; const b = document.createElement("button"); b.type = "button"; b.id = "tab-mine"; b.textContent = "Back to my code"; b.onclick = () => { mine = m; saved(); open(m.from) }; $("tabs").append(b) }
+for (const to in TABS) { const b = document.createElement("button"); b.type = "button"; b.dataset.to = to; b.textContent = TABS[to]; b.onclick = () => open(to); $("tabs").append(b) }
 code.onscroll = () => { marks.scrollTop = code.scrollTop };
-code.oninput = () => { ran = new Set(); try { localStorage.setItem("pit-code", code.value) } catch {} read(); chosen(null) };
-code.onkeydown = e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("fight").click() } };
-const chosen = name => { for (const b of $("tabs").children) b.setAttribute("aria-pressed", b.textContent === name) };
-for (const name in START) { const b = document.createElement("button"); b.type = "button"; b.textContent = name; b.onclick = () => { if (code.value === START[name]) return; const own = !Object.values(START).includes(code.value) && code.value.trim(); if (own) try { localStorage.setItem("pit-mine", code.value) } catch {} code.value = START[name]; code.scrollTop = 0; ran = new Set(); try { localStorage.setItem("pit-code", code.value) } catch {} read(); chosen(name); mineTab() }; $("tabs").append(b) }
-/** The snake you wrote stays, behind a button of its own, when you look at another one. */
-function mineTab() { let kept; try { kept = localStorage.getItem("pit-mine") } catch {} if (!kept || $("tab-mine")) return; const b = document.createElement("button"); b.type = "button"; b.id = "tab-mine"; b.textContent = "Mine"; b.onclick = () => { code.value = localStorage.getItem("pit-mine"); read(); chosen("Mine") }; $("tabs").append(b) }
-let from; try { from = localStorage.getItem("pit-code") } catch {} code.value = from || START.Hungry; chosen(Object.keys(START).find(n => START[n] === code.value) ?? null); mineTab();
+code.oninput = () => { ran = new Set(); mine = { ...mine, from: tab, text: code.value }; saved(); read(); $("score").hidden = true };
+code.onkeydown = e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("fight").click() } if (e.key === "Tab" && !e.shiftKey && !e.altKey && code.selectionStart !== code.value.length) { e.preventDefault(); document.execCommand("insertText", false, tab === "js" || tab === "ts" || tab === "asm" ? "  " : "    ") } };
+function cards() {
+  const change = () => { saved(); read(); $("score").hidden = true };
+  $("rules").replaceChildren(...mine.rules.map((r, i) => {
+    const li = document.createElement("li"), pickOne = (all, key, label, small) => { const s = document.createElement("select"); s.ariaLabel = label; if (small) s.className = "w"; for (const k in all) s.add(new Option(all[k][0], k, false, r[key] === k)); s.onchange = () => { r[key] = s.value; li.style.setProperty("--hue", HUE[r.what]); change() }; return s };
+    const l = document.createElement("label"), n = document.createElement("input"), o = document.createElement("output"), x = document.createElement("button"); n.type = "range"; n.min = 1; n.max = 9; n.value = r.much; n.ariaLabel = "How much"; o.textContent = r.much; n.oninput = () => { r.much = +n.value; o.textContent = n.value; change() }; l.append(n, o);
+    x.type = "button"; x.className = "x"; x.textContent = "×"; x.ariaLabel = "Take this block away"; x.onclick = () => { mine.rules = mine.rules.filter((_, j) => j !== i); change(); cards() }; li.style.setProperty("--hue", HUE[r.what]); li.append(pickOne(DO, "what", "What it does"), pickOne(WHEN, "when", "When", true), l, x); return li;
+  })); $("more").hidden = mine.rules.length >= 6;
+}
+$("more").onclick = () => { const free = Object.keys(DO).find(k => !mine.rules.some(r => r.what === k)) ?? "cheese"; mine.rules = [...mine.rules, { when: "always", what: free, much: 2 }]; saved(); cards(); read(); $("score").hidden = true };
+mine.rules = structuredClone(mine.rules ?? RULES);
+for (const f in SEES) { const tr = $("sees").tBodies[0].insertRow(); tr.insertCell().textContent = f; tr.insertCell().textContent = SEES[f][2] }
 
 // ---- a fight, recorded turn by turn ----
 function record(a, b, seed, names, mine = 1) {
@@ -56,6 +62,8 @@ function record(a, b, seed, names, mine = 1) {
   // The cheese that a turn begins with is what you should see while it runs.
   return { shots, winner: g.winner, names, turns: g.turn, seed };
 }
+/** Your name in the pit says what you wrote it in. */
+const called = () => tab === "blocks" ? "Your snake" : `Your ${tab === "asm" ? "assembly" : TABS[tab]}`;
 const show = scene($("stage"), () => document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 let film = null, t = 0, over = 0, going = true, rate = 1, before = 0, lined = -1, live = false;
 function play(f, on = true) { film = f; t = 0; over = 0; going = on; lined = -1; $("seek").max = f.turns; $("king").textContent = f.names[0]; $("mine").textContent = f.names[1]; $("result").classList.remove("on"); $("pause").textContent = on ? "Pause" : "Play" }
@@ -81,13 +89,21 @@ $("seek").oninput = () => { going = false; over = 0; t = +$("seek").value; $("re
 $("speed").onclick = () => { rate = rate === 1 ? 2 : rate === 2 ? 4 : rate === 4 ? .5 : 1; $("speed").textContent = rate + "x" };
 new ResizeObserver(show.fit).observe($("stage"));
 
-const mineIs = () => film?.names[1] === "Your snake";
-$("fight").onclick = () => { const c = read(); if (!c) return; rows = places(code.value); live = true; play(record(champion.code, c, luck(), [champion.name, "Your snake"])); if (innerWidth < 941) $("king").scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" }) };
+const OURS = { name: "rat-sdk’s snake", code: HOUSE }, rival = () => ({ ours: OURS, champion, friend: foe })[$("against").value] ?? OURS, lit = () => { rows = tab === "asm" ? places(code.value) : []; live = tab === "asm" };
+$("against").onchange = () => { $("score").hidden = true; read() };
+$("fight").onclick = () => { const c = read(); if (!c) return; lit(); play(record(rival().code, c, luck(), [rival().name, called()])); if (innerWidth < 941) $("king").scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" }) };
 $("many").onclick = async () => {
   const c = read(); if (!c) return; $("many").disabled = true; let won = 0, drew = 0;
-  try { for (let i = 0; i < 200; i++) { const g = begin(champion.code, c, luck()); while (g.winner === null) move(g); won += g.winner === 1; drew += g.winner === 2; if (i % 10 === 9) { say("note", `${i + 1} fights: ${won} won, ${i + 1 - won - drew} lost, ${drew} draws`); await pause(0) } }
-    say("note", `It won ${Math.round(won / 2)}% of 200 fights against the champion.${won > 100 ? " Send it in!" : ""}`) } finally { $("many").disabled = false }
+  try { for (let i = 0; i < 200; i++) { const g = begin(rival().code, c, luck()); while (g.winner === null) move(g); won += g.winner === 1; drew += g.winner === 2; if (i % 10 === 9) { say("note", `${i + 1} fights: ${won} won, ${i + 1 - won - drew} lost, ${drew} draws`); await pause(0) } }
+    const share = Math.round(won / 2), beats = won > 200 - won - drew; $("score").hidden = false; $("score").firstChild.style.width = share + "%"; $("score").lastChild.textContent = `You win ${share}%${beats ? `. ${called()} beats ${rival().name === "rat-sdk’s snake" ? "ours!" : "it!"}` : ""}`;
+    say("note", beats ? "Now take the pit, on Solana." : "Change something and try again.", false, ...beats ? [["Post it", post(`my ${tab === "blocks" ? "snake" : TABS[tab].toLowerCase() + " snake"} beats ${{ champion: "the champion", friend: "my friend’s" }[$("against").value] ?? "rat-sdk’s"} in ${share}% of fights. can yours?`)]] : []) } finally { $("many").disabled = false }
 };
+
+// ---- a dare: a link with your snake in it ----
+const pack = async (bytes, way) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new way("deflate-raw"))).arrayBuffer()), safe = b => to64(b).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+const post = (words, link = "https://ratsdk.fun/pit/") => `https://x.com/intent/post?${new URLSearchParams({ text: words, url: link })}`;
+$("dare").onclick = async () => { const c = read(); if (!c) return; const link = `${location.origin}/pit/#dare=${safe(await pack(c, CompressionStream))}`; try { await navigator.clipboard.writeText(link); say("note", "Copied a link to your snake. Whoever opens it has to beat it.", false, ["Post it", post("beat my snake", link)]) } catch { say("note", "Here’s a link to your snake:", false, ["open it", link]) } };
+async function dared() { const m = location.hash.match(/^#dare=([\w-]{4,1400})$/); if (!m) return; try { const c = await pack(from64(m[1].replaceAll("-", "+").replaceAll("_", "/")), DecompressionStream); if (!c.length || c.length > CODE * 8 || c.length % 8) throw 0; foe = { name: "Your friend’s snake", code: c }; $("against").add(new Option("your friend’s snake", "friend", true, true)); say("chain", "Somebody dares you to beat their snake. ", false); const b = document.createElement("button"); b.type = "button"; b.className = "b"; b.textContent = "Fight ours instead"; b.onclick = () => { foe = null; $("against").value = "ours"; $("against").lastElementChild.remove(); history.replaceState(null, "", location.pathname); say("chain", ""); $("score").hidden = true }; $("chain").append(b) } catch { say("chain", "That link is broken, so you’re up against ours.", true) } }
 
 // ---- Solana ----
 const URL_ = "https://api.devnet.solana.com", PROGRAM = from58(CONFIG.devnet), BUDGET = from58("ComputeBudget111111111111111111111111111111"), text = s => new TextEncoder().encode(s), SYSTEM = new Uint8Array(32), see = id => ["See it on chain", `https://explorer.solana.com/tx/${id}?cluster=devnet`];
@@ -108,13 +124,13 @@ async function pit() {
   const who = [to58(take(32)), to58(take(32))], sizes = [u16(), u16()], codes = [take(800), take(800)].map((c, i) => c.slice(0, sizes[i]));
   return { who, codes, top: u16() & 1, was: u16() & 1, luck: u32(), turns: u32(), held: u64(), since: u64(), record: u64(), recordWho: to58(take(32)), fights: u64() };
 }
-const nameOf = (a, me) => a === CONFIG.house ? "House snake" : a === me ? "Your snake" : brief(a);
+const nameOf = (a, me) => a === CONFIG.house ? "rat-sdk’s snake" : a === me ? "Your snake" : brief(a);
 let latest = null, mineAt = null; try { mineAt = to58(from64(localStorage.getItem("pocket-signer-key").split(" ")[1])) } catch {}
 async function look() {
   latest = await pit(); const dl = $("stats"); dl.replaceChildren(); const row = (a, b) => { const x = document.createElement("dt"), y = document.createElement("dd"); x.textContent = a; y.textContent = b; dl.append(x, y) };
   if (!latest) { row("In the pit now", "nobody yet"); $("last").hidden = true; return }
-  const p = latest; champion = { name: nameOf(p.who[p.top], mineAt), code: p.codes[p.top], who: p.who[p.top] }; if (champion.name === "Your snake") champion.name = "Your champion";
-  row("In the pit now", champion.name); row("Since", new Date(p.since * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })); row("Fights survived", many(p.held)); row("Most ever", p.record ? `${many(p.record)}, by ${nameOf(p.recordWho, mineAt).toLowerCase().startsWith("house") ? "the house snake" : nameOf(p.recordWho, mineAt)}` : "0"); row("Fights so far", many(p.fights)); $("last").hidden = !p.fights;
+  const p = latest; champion = { name: nameOf(p.who[p.top], mineAt), code: p.codes[p.top], who: p.who[p.top] }; if (champion.name === "Your snake") champion = { ...champion, name: "Your champion" };
+  row("In the pit now", champion.name); row("Since", new Date(p.since * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })); row("Fights survived", many(p.held)); row("Most ever", p.record ? `${many(p.record)}, by ${nameOf(p.recordWho, mineAt).startsWith("rat-sdk") ? "rat-sdk’s snake" : nameOf(p.recordWho, mineAt)}` : "0"); row("Fights so far", many(p.fights)); $("last").hidden = !p.fights;
 }
 function rerun(p) { const a = p.was, b = 1 - a, f = record(p.codes[a], p.codes[b], p.luck, [p.who[a], p.who[b]].map(w => nameOf(w, mineAt))); if (f.names[0] === f.names[1]) f.names[0] = "The champion"; return f }
 $("last").onclick = async () => { $("last").disabled = true; try { await look(); if (latest?.fights) { live = false; play(rerun(latest)); $("king").scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" }) } } catch (e) { say("chain", e.message, true) } finally { $("last").disabled = false } };
@@ -140,13 +156,14 @@ $("send").onclick = async () => {
     }
     say("chain", "Sending your snake in…"); await call(k, [entry], [0, ...c]); say("chain", "It’s in. Waiting for a block to bring the luck…");
     let done; for (let i = 0; ; i++) { await pause(i ? 1500 : 2500); try { done = await call(k, [entry, PIT], [1]); break } catch (e) { if (e.data?.err?.InstructionError?.[1]?.Custom !== 13 || i > 12) throw e } }
-    await pause(500); await look(); const p = latest, mine = p.who[1 - p.was] === mineAt, f = mine ? rerun(p) : null; rows = places(code.value); live = !!f;
-    if (f) { if (f.winner === 1) f.names = [nameOf(p.who[p.was], null), "Your snake"]; play(f) }
+    await pause(500); await look(); const p = latest, mine = p.who[1 - p.was] === mineAt, f = mine ? rerun(p) : null; lit();
+    if (f) { if (f.winner === 1) f.names = [nameOf(p.who[p.was], null), called()]; else f.names[1] = called(); play(f) }
     if (f && !still) { say("chain", "Solana ran the fight. Here it is…", false, see(done.id)); while (film === f && over < .5 && going) await pause(150) }
-    say("chain", !f ? "It fought, and somebody else’s fight came right after. See how it went:" : p.top !== p.was ? "Solana ran the fight. Your snake is the new champion!" : "Solana ran the fight. The champion stays.", false, see(done.id), ...f && p.top !== p.was ? [["Post it", `https://x.com/intent/post?${new URLSearchParams({ text: "my snake just took the pit. it’s written in solana assembly, and solana ran the fight", url: "https://ratsdk.fun/pit/" })}`]] : []);
+    say("chain", !f ? "It fought, and somebody else’s fight came right after. See how it went:" : p.top !== p.was ? "Solana ran the fight. Your snake is the new champion!" : "Solana ran the fight. The champion stays.", false, see(done.id), ...f && p.top !== p.was ? [["Post it", post(`my ${tab === "blocks" ? "snake" : TABS[tab].toLowerCase() + " snake"} just took the pit on solana. come and get it`)]] : []);
   } catch (e) { const n = e.data?.err?.InstructionError?.[1]?.Custom; say("chain", WHY[n] && n !== 13 ? WHY[n] : n === 13 ? "Solana was slow to make a block. Try again." : /debit|insufficient|rent/i.test(e.message) ? "There isn’t enough test SOL in it. Try again in an hour." : e.message, true); console.error(e) } finally { $("send").disabled = false }
 };
 
-read(); { const c = assemble(START.Careful); rows = []; const film0 = record(HOUSE, c, 20261231, ["House snake", "Careful"]); play(film0, !still) }
+open(mine.from); await dared();
+{ const c = read(); play(record(rival().code, c ?? HOUSE, 20261240, [rival().name, called()]), !still) }
 requestAnimationFrame(frame); look().catch(() => say("stats", "I can’t reach Solana right now."));
-if (new URLSearchParams(location.search).has("shot")) window.pit = { record, play, assemble, START, HOUSE, begin, move, seek: x => { going = false; t = x }, set: (a, b) => { t = a; over = b; going = false } };
+if (new URLSearchParams(location.search).has("shot")) window.pit = { record, play, assemble, HOUSE, begin, move, seek: x => { going = false; t = x }, set: (a, b) => { t = a; over = b; going = false } };

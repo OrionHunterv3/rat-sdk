@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Pit: write a snake in Solana assembly</title>
-<meta name="description" content="Write a snake in a few lines of Solana assembly. Our Solana program runs it against the champion, instruction by instruction, and the winner stays.">
-<meta property="og:title" content="The Pit: write a snake in Solana assembly">
-<meta property="og:description" content="Two snakes, one pit. A Solana program runs both, and the winner stays.">
+<title>The Pit: can your code beat ours?</title>
+<meta name="description" content="Build a snake from blocks, or write it in TypeScript, Python or Rust. It becomes a Solana program, and fights ours on Solana.">
+<meta property="og:title" content="The Pit: can your code beat ours?">
+<meta property="og:description" content="Write a snake in TypeScript, Python or Rust. It fights ours on Solana.">
 <meta property="og:url" content="https://ratsdk.fun/pit/">
 <meta property="og:image" content="https://ratsdk.fun/pit/card.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -56,9 +56,18 @@ h1 { margin: 0; color: var(--strong); font-size: clamp(34px, 4.6vw, 60px); line-
 .edit pre span.ran { background: color-mix(in srgb, var(--mine) 13%, transparent); opacity: 1 }
 .edit pre span.bad { background: color-mix(in srgb, var(--mine) 26%, transparent); color: var(--strong); opacity: 1 }
 .edit:focus-within { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mine) 35%, transparent) }
+.blocks { flex: 1; padding: 16px; overflow: auto } .blocks p { margin: 0 0 10px; color: var(--strong); font-size: 17px; font-weight: 650 } .blocks ol { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none }
+.blocks li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 10px 12px; border-left: 5px solid var(--hue); border-radius: 12px; background: color-mix(in srgb, var(--hue) 11%, var(--back)) }
+.blocks select { max-width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--back); color: var(--strong); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer }
+.blocks select.w { font-weight: 450 } .blocks label { display: flex; align-items: center; gap: 8px; flex: 1 1 130px } .blocks input { flex: 1; min-width: 60px; accent-color: var(--hue) } .blocks output { width: 14px; color: var(--strong); font-weight: 650; font-variant-numeric: tabular-nums }
+.blocks .x { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--soft); font-size: 20px; line-height: 1 } .blocks .x:hover { background: var(--line); color: var(--strong) }
+#score { position: relative; margin: 12px 0 0; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--king) 20%, var(--back)); overflow: hidden } #score i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--mine) 32%, var(--back)); transition: width .4s } #score span { position: relative; display: block; padding: 0 12px; color: var(--strong); font-size: 14px; font-weight: 600; line-height: 34px }
+#score::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 2px dashed var(--soft); opacity: .5 } #lang { color: var(--main) }
+.vs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--soft); font-size: 14px } .vs select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--back); color: var(--strong); font: inherit; font-weight: 600 }
+.tabs button { padding-left: 9px; padding-right: 9px; font-size: 13.5px }
 .foot { padding: 12px 14px 14px; border-top: 1px solid var(--line) }
 #note { min-height: 22px; margin: 0 0 10px; font-size: 14px; line-height: 22px } #note.bad, #chain.bad { color: var(--red) }
-.acts { display: flex; flex-wrap: wrap; gap: 8px } .acts .go { flex: 1 1 170px }
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 72px }
 h2 { margin: 72px 0 12px; color: var(--strong); font-size: clamp(25px, 3vw, 36px); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; text-wrap: balance }
 .facts h3 { margin: 0 0 6px; color: var(--strong); font-size: 18px; font-weight: 650; letter-spacing: -.01em } .facts p { margin: 0 }
@@ -82,8 +91,8 @@ code { padding: 1px 5px; border-radius: 5px; background: var(--shade); color: va
 <button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
 </nav></header>
 <main>
-<h1>Write a snake in Solana assembly.</h1>
-<p class="lead">Two snakes, one pit. A program on Solana runs both of them, instruction by instruction, and the winner stays. Can yours beat the champion?</p>
+<h1>Can your <span id="lang">code</span> beat ours?</h1>
+<p class="lead">Build a snake from blocks, or write it in the language you know. It turns into a Solana program, and fights ours.</p>
 <div class="ring">
 <section class="pit" aria-label="The fight">
 <div class="who"><div class="k"><b id="king">House snake</b><small id="king-is"></small></div><div id="turn"></div><div class="m"><b id="mine">Your snake</b><small id="mine-is"></small></div></div>
@@ -93,14 +102,17 @@ code { padding: 1px 5px; border-radius: 5px; background: var(--shade); color: va
 </section>
 <section class="desk" aria-label="Your snake">
 <div class="tabs" id="tabs"></div>
-<div class="edit"><pre id="marks" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Your snake, in Solana assembly"></textarea></div>
+<div class="blocks" id="blocks"><p>My snake wants to…</p><ol id="rules"></ol><button type="button" class="b" id="more">Add a block</button></div>
+<div class="edit" id="edit" hidden><pre id="marks" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Your snake, in Solana assembly"></textarea></div>
 <div class="foot"><p id="note" role="status"></p>
-<div class="acts"><button type="button" class="b go" id="fight">Fight the champion</button><button type="button" class="b" id="many">Try 200 fights</button><button type="button" class="b" id="send">Send it to Solana</button></div>
+<label class="vs">Fight against <select id="against"><option value="ours">rat-sdk’s snake</option><option value="champion">the champion on Solana</option></select></label>
+<div class="acts"><button type="button" class="b go" id="fight">Fight</button><button type="button" class="b" id="many">200 fights</button><button type="button" class="b" id="send">Fight on Solana</button><button type="button" class="b" id="dare">Dare a friend</button></div>
+<div id="score" hidden><i></i><span></span></div>
 <p id="chain" role="status"></p></div>
 </section>
 </div>
 <div class="facts">
-<div><h3>Your snake is a Solana program</h3><p>1 to 100 instructions, in the same bytes that Solana runs. Each turn it looks at the board and answers left, straight on or right.</p></div>
+<div><h3>Your code becomes a Solana program</h3><p>Your TypeScript, Python or Rust turns into at most 100 Solana instructions, right in your browser. Open the assembly tab to see them.</p></div>
 <div><h3>A small Solana inside Solana</h3><p>Our program runs both snakes itself. A snake that crashes, loops or cheats can’t stop the fight. It just goes straight on.</p></div>
 <div><h3>Nobody picks the luck</h3><p>Where the cheese lands comes from a Solana block made after you sent your snake in. The page replays every fight from the chain.</p></div>
 </div>
@@ -110,7 +122,10 @@ code { padding: 1px 5px; border-radius: 5px; background: var(--shade); color: va
 <div>{{PROOF}}</div>
 </div>
 <div class="two">
-<div><h2>What your snake sees</h2>
+<div><h2>What your code can use</h2>
+<p>Your function gives each way a score. The snake takes the free way with the most points.</p>
+<table class="see" id="sees"><tbody></tbody></table>
+<h2>And in assembly</h2>
 <table class="see"><tbody>
 <tr><td>r1 + 0, 1, 2</td><td>1 if left, straight on, right is free</td></tr>
 <tr><td>r1 + 3, 4, 5</td><td>steps to the cheese from there, 255 if it’s blocked</td></tr>
@@ -119,10 +134,11 @@ code { padding: 1px 5px; border-radius: 5px; background: var(--shade); color: va
 <tr><td>r1 + 12, 13, 14</td><td>the same for the other snake</td></tr>
 <tr><td>r1 + 15, 16, 17</td><td>the cheese, how far the walls are in, the turn</td></tr>
 <tr><td>r1 + 18, 19</td><td>turns until the walls move, and which snake you are, 1 or 2</td></tr>
+<tr><td>r1 + 20 … 25</td><td>steps to the other head from each way, then steps to the nearest wall</td></tr>
 <tr><td>r1 + 32 …</td><td>the board, 16 by 16: 0 is free, 255 is wall</td></tr>
 </tbody></table></div>
 <div><h2>The rules</h2>
-<ul><li>Put 0, 1 or 2 in <code>r0</code> and <code>exit</code>: left, straight on, right.</li><li>Cheese makes you one longer. 24 turns without any make you one shorter.</li><li>From turn 40 the walls come in, every 12 turns.</li><li>Crash and you lose. If both crash, or after 112 turns, the longer one wins. A draw keeps the champion.</li><li>You have 10,000 instructions for the whole fight. After that, your snake only goes straight on.</li><li>You can use <code>mov64 add64 sub64 mul64 and64 or64 xor64 lsh64 rsh64</code>, <code>ja jeq jne jgt jge jlt jle jset</code>, <code>ldxb stxb</code> and <code>exit</code>, and 256 bytes of your own below <code>r10</code>.</li></ul></div>
+<ul><li>Cheese makes you one longer. 24 turns without any make you one shorter.</li><li>From turn 40 the walls come in, every 12 turns.</li><li>Crash and you lose. If both crash, or after 112 turns, the longer one wins. A draw keeps the champion.</li><li>You have 10,000 instructions for the whole fight. After that, your snake only goes straight on.</li><li>In assembly, put 0, 1 or 2 in <code>r0</code> and <code>exit</code>: left, straight on, right. You can use <code>mov64 add64 sub64 mul64 and64 or64 xor64 lsh64 rsh64</code>, <code>ja jeq jne jgt jge jlt jle jset</code>, <code>ldxb stxb</code> and <code>exit</code>, and 256 bytes of your own below <code>r10</code>.</li></ul></div>
 </div>
 </main>
 <script src="../theme.js"></script>

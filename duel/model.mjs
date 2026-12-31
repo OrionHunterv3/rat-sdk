@@ -48,6 +48,7 @@ export function move(g, ask = (s, seen) => think(s, seen)) {
     const at = me.body.at(-1), foe = s[1 - i];
     for (let t = 0; t < 3; t++) {
       const cell = at + STEP[me.way + t + 3 & 3] & 255, free = !seen[32 + cell]; seen[t] = +free; seen[3 + t] = free && g.cheese ? apart(cell, g.cheese) : 255;
+      const row = cell >> 4, col = cell & 15; seen[20 + t] = free ? apart(cell, foe.body.at(-1)) : 255; seen[23 + t] = free ? Math.min(row, 15 - row, col, 15 - col) - g.wall : 0;
       seen[6 + t] = free ? STEP.reduce((n, d) => n + !seen[32 + (cell + d & 255)], 0) : 0;
     }
     [at, me.way, me.body.length, foe.body.at(-1), foe.way, foe.body.length, g.cheese, g.wall, g.turn, g.wall < 5 ? g.next - g.turn : 255, i + 1].forEach((x, k) => seen[9 + k] = x);

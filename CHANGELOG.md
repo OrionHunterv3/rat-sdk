@@ -20,7 +20,7 @@ For programs that use many accounts, such as ones that swap through Jupiter. [ho
 
 ## The pit, 31 December 2026
 
-- [The pit](https://ratsdk.fun/pit/): write a snake in Solana assembly, and a program on devnet runs it against the champion. The house snake's assembly comes from Lean, with a proof that it takes a free way whenever there is one.
+- [The pit](https://ratsdk.fun/pit/): build a snake from blocks, or write it in JavaScript, TypeScript, Python, Rust, Rattle or assembly, and a program on devnet runs it against the champion. The house snake's assembly comes from Lean, with a proof that it takes a free way whenever there is one.
 
 ## Rat Run, 31 December 2026
 
