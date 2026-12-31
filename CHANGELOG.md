@@ -10,7 +10,7 @@ For programs that use many accounts, such as ones that swap through Jupiter. [ho
 - `start` fills in a new account in place, for a state that is too big for the stack.
 - `address("…")`: addresses as text, worked out when you build.
 
-## The npm package 0.6.0, not released yet
+## The npm package 0.6.0, 31 December 2026
 
 - `npx rat-sdk new my-safe --with limit,heir` makes a whole safe for SOL with the rules you pick: the program, its tests and its proofs. There are 15 of them, and CI builds and tests every one.
 - `npx rat-sdk add` puts a proven rule in your program, and shows how to call it: a limit for each day, two of three signers, a day before which nothing leaves, or an heir.
