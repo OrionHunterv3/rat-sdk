@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Make a proven safe for SOL</title>
+<title>Make a safe for SOL with proven rules</title>
 <meta name="description" content="Pick a daily limit, a second signer, a time lock or an heir, and one command makes a whole Solana program for it. Each rule is proven for every possible input.">
-<meta property="og:title" content="Pick your rules. Get a proven safe.">
+<meta property="og:title" content="Pick your rules. Rattle proves them.">
 <meta property="og:description" content="A daily limit, a second signer, a time lock, an heir. One command makes the whole Solana program.">
 <meta property="og:url" content="https://ratsdk.fun/parts/">
 <meta property="og:image" content="https://ratsdk.fun/parts/card.png">
@@ -50,8 +50,8 @@ section table td:first-child { width: 1%; padding-right: 28px; color: var(--stro
 .command { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 700px; margin-top: 32px; padding: 14px 14px 14px 20px; border: 1px solid var(--line); border-radius: 12px; font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--strong) }
 .command code { overflow-wrap: anywhere }
 .command button { flex: none }
-.picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px }
-.picks button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--soft); font: inherit; font-size: 15px; cursor: pointer }
+.picks { margin-top: 14px }
+.picks button { margin: 0 8px 8px 0; padding: 7px 14px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--soft); font: inherit; font-size: 15px; cursor: pointer }
 .picks button[aria-pressed=true] { border-color: var(--red); color: var(--strong) }
 .parts { max-width: 700px; margin-top: 72px }
 .parts ul { margin: 14px 0 }
@@ -66,7 +66,7 @@ section table td:first-child { width: 1%; padding-right: 28px; color: var(--stro
 <button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
 </nav></header>
 <main>
-<h1>Pick your rules. <em>Get a proven safe.</em></h1>
+<h1>Pick your rules. <em>Rattle proves them.</em></h1>
 <p class="lead">One command makes a whole Solana program that holds SOL and follows the rules you pick, with its tests. Rattle has proven each promise below for every possible input.</p>
 <div class="command"><code id="command">npx rat-sdk new my-safe --with limit</code><button type="button" class="pick js-only" id="copy">Copy</button></div>
 <div class="picks js-only" role="group" aria-label="Which rules to add"><button type="button" data-part="limit" aria-pressed="true">limit</button><button type="button" data-part="friends" aria-pressed="false">friends</button><button type="button" data-part="lock" aria-pressed="false">lock</button><button type="button" data-part="heir" aria-pressed="false">heir</button></div>
