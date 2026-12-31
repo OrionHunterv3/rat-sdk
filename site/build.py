@@ -277,8 +277,24 @@ for page_name, bytes_ in {"launch": 15840, "lottery": 8544}.items():  # what is 
     shutil.copytree(here / page_name, out / page_name)
     (out / page_name / "index.html").write_text((here / f"{page_name}.html").read_text().replace("{{STYLE}}", style).replace("{{PLAY}}", (here / "play" / "style.html").read_text()).replace("{{BYTES}}", f"{bytes_:,}"))
 
+# The launchpad is a site of its own, launch.ratsdk.fun, on another Pages project. The old address leads there.
+own = here / "out-launch"
+shutil.rmtree(own, ignore_errors=True)
+shutil.move(out / "launch", own)
+shutil.copytree(out / "play", own / "play")
+(own / "run" / "lib").mkdir(parents=True)
+shutil.copy(here / "run" / "chain.js", own / "run" / "chain.js")
+shutil.copy(here / "run" / "lib" / "figtree.woff2", own / "run" / "lib" / "figtree.woff2")
+shutil.copy(here / "theme.js", own / "theme.js")
+shutil.copy(here.parent / "assets" / "logo.svg", own / "logo.svg")
+for file in [own / "index.html", *own.glob("*.js")]:  # these moved up a folder
+    file.write_text(re.sub(r"""(["'(])\.\./(play|run|theme\.js|logo\.svg)""", r"\1./\2", file.read_text()))
+(out / "launch").mkdir()
+(out / "launch" / "index.html").write_text('<!doctype html><meta charset="utf-8"><title>Launch</title><link rel="canonical" href="https://launch.ratsdk.fun/"><script>location.replace("https://launch.ratsdk.fun/" + location.hash)</script><meta http-equiv="refresh" content="1;url=https://launch.ratsdk.fun/"><a href="https://launch.ratsdk.fun/">launch.ratsdk.fun</a>')
+
 # Everything in one place, with the numbers of the day in status.json
 status, facts = (here / "status.html").read_text(), json.loads((here / "status.json").read_text())
+ELSEWHERE = {"hopsol": "https://hopsol.app", "launch": "https://launch.ratsdk.fun/"}
 CARDS = [
     ("play", "launch", "Launch", "Make a play coin, then buy it and sell it on a real curve that turns into a pool.", "Devnet, free"),
     ("play", "lottery", "The lottery", "It runs by itself: nobody holds the pot, and anyone can check the winner.", "Devnet, free"),
@@ -299,7 +315,7 @@ CARDS = [
     ("build", "programs", "Built programs", "Download the finished programs, built in public from the source.", "With checksums"),
 ]
 (out / "status").mkdir()
-cards = "\n".join(f'<a class="card fr" data-k="{k}" href="{"https://hopsol.app" if to == "hopsol" else f"../{to}/"}"><img src="{to}.jpg" alt="" width="640" height="360" loading="lazy"><div><h3>{title}</h3><p>{say}</p><small>{where}</small></div></a>' for k, to, title, say, where in CARDS)
+cards = "\n".join(f'<a class="card fr" data-k="{k}" href="{ELSEWHERE.get(to, f"../{to}/")}"><img src="{to}.jpg" alt="" width="640" height="360" loading="lazy"><div><h3>{title}</h3><p>{say}</p><small>{where}</small></div></a>' for k, to, title, say, where in CARDS)
 days = [(d, n) for d, n in facts["views"]["days"] if n]; top = max(n for _, n in days); short = lambda n: f"{n / 1000:.1f}K" if n >= 1000 else str(n); day = datetime.date.fromisoformat(facts["date"])
 for key, value in {"STYLE": style, "CARDS": cards, "AGE": str((day - datetime.date.fromisoformat(facts["start"])).days + 1), "VIEWS": short(facts["views"]["total"]), "BARS": "".join(f'<div><b>{short(n)}</b><i style="height:{n / top * 70:.1f}%"></i><span>{d}</span></div>' for d, n in days), "BARS_SAY": ", ".join(f"{d} {n:,}" for d, n in days),
                    "FOLLOWERS": str(facts["followers"]), "NPM": f'{facts["npm"]:,}', "REPORTS": str(facts["reports"]), "REPORTERS": str(facts["reporters"]), "MERGED": str(facts["merged"]), "DATE": f"{day.day} {day:%B %Y}", "GIT": "https://github.com/fwmu/rat-sdk/blob/main", "TREE": "https://github.com/fwmu/rat-sdk/tree/main"}.items():
@@ -373,6 +389,6 @@ def stamp(file):
         stamped[file] = f"{file.stem}.{hashlib.sha256(code.encode()).hexdigest()[:10]}.js"
         file.with_name(stamped[file]).write_text(code)
     return stamped[file]
-for page in out.resolve().rglob("*.html"):
+for page in [*out.resolve().rglob("*.html"), *own.resolve().rglob("*.html")]:
     text = page.read_text()
     page.write_text(re.sub(r'(<script\b[^>]*\bsrc=")([^":?]*/)?([^":?/]+\.js)(")', lambda m: f"{m[1]}{m[2] or ''}{stamp((page.parent / (m[2] or '') / m[3]).resolve())}{m[4]}", text))

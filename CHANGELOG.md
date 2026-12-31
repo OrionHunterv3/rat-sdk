@@ -20,7 +20,7 @@ For programs that use many accounts, such as ones that swap through Jupiter. [ho
 
 ## A launchpad and a lottery, 31 December 2026
 
-- [Launch](https://ratsdk.fun/launch/): make a play coin on devnet, buy it and sell it. The curve becomes a pool that nobody can empty. [The program](starter/launchpad)'s price rules are proven, and its tests make 3,000 random trades.
+- [Launch](https://launch.ratsdk.fun/): make a play coin on devnet, buy it and sell it. The curve becomes a pool that nobody can empty. [The program](starter/launchpad)'s price rules are proven, and its tests make 3,000 random trades.
 - [The lottery](https://ratsdk.fun/lottery/): it runs by itself on devnet, and anyone can start their own. [The program](starter/lottery)'s rules are proven, and its tests play 1,300 rounds.
 - With the next version of the npm package, `npx rat-sdk new NAME --launchpad` and `--lottery` make you a project of your own.
 

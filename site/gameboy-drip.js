@@ -12,7 +12,7 @@ const answer = (status, body) => Response.json(body, { status, headers: { "cache
 
 export default {
   async fetch(request, env) {
-    if (request.method !== "POST" || request.headers.get("origin") !== "https://ratsdk.fun") return answer(403, { error: "Only from the page." });
+    if (request.method !== "POST" || !["https://ratsdk.fun", "https://launch.ratsdk.fun"].includes(request.headers.get("origin"))) return answer(403, { error: "Only from the page." });
     const { to, blockhash } = await request.json().catch(() => ({})), address = from58(to), hash = from58(blockhash);
     if (!address || !hash) return answer(400, { error: "That isn’t an address and a blockhash." });
     const seen = [request.headers.get("cf-connecting-ip") ?? "", to].map(x => new Request(`https://ratsdk.fun/gameboy/drip/${encodeURIComponent(x)}`));

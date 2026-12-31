@@ -1,18 +1,24 @@
 // A play wallet that lives in this browser, for Solana's test network: its key, free test SOL, and sending instructions.
 import { to58, from58, to64, from64 } from "../run/chain.js";
-const URL_ = "https://api.devnet.solana.com", STORE = "pocket-signer-key", BUDGET = from58("ComputeBudget111111111111111111111111111111");
+// Two public ways to the test network. When one says to slow down, the other one takes over.
+const WAYS = ["https://api.devnet.solana.com", "https://devnet.rpcpool.com"], STORE = "pocket-signer-key", BUDGET = from58("ComputeBudget111111111111111111111111111111");
 export const SYSTEM = new Uint8Array(32), pause = ms => new Promise(r => setTimeout(r, ms)), text = s => new TextEncoder().encode(s);
 export const number = (value, size) => { let n = BigInt(value); return Array.from({ length: size }, () => { const b = Number(n & 255n); n >>= 8n; return b }) };
 export const brief = a => `${a.slice(0, 4)}…${a.slice(-4)}`, see = id => `https://explorer.solana.com/tx/${id}?cluster=devnet`, seen = a => `https://explorer.solana.com/address/${a}?cluster=devnet`;
 
-export async function rpc(method, ...params) {
-  let a;
+let way = 0;
+export const rpc = (method, ...params) => ask(false, method, params);
+/** For reading that can wait. It stays out of the way of `rpc`. */
+export const later = (method, ...params) => ask(true, method, params);
+async function ask(other, method, params) {
+  let a, at = other ? 1 - way : way;
+  const turn = () => { at = 1 - at; if (!other) way = at };
   for (let i = 0; ; i++) {
     try {
-      const r = await fetch(URL_, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
-      if (r.status === 429) { if (i > 4) throw 0; await pause(1500 + 1000 * i); continue }
-      a = await r.json(); break;
-    } catch { if (i > 2) throw Error("I can’t reach Solana’s test network. Try again in a moment."); await pause(1200) }
+      const r = await fetch(WAYS[at], { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+      if (!r.ok) throw 0;
+      a = await r.json(); if (/blockhash not found/i.test(a.error?.message) && i < 4) { await pause(700); continue } break;
+    } catch { if (i > 6) throw Error("I can’t reach Solana’s test network. Try again in a moment."); turn(); await pause(i % 2 ? 1000 * i : 150) }
   }
   if (a.error) { const e = Error(a.error.message); e.code = a.error.code; e.data = a.error.data; throw e }
   return a.result;

@@ -36,4 +36,5 @@ with tempfile.TemporaryDirectory() as folder:
 assert not subprocess.run(["git", "diff", "--name-only", commit, "--", "piggy"], check=True, capture_output=True, cwd=here).stdout, "the piggy bank changed after its rules were compiled. Wait for CI"
 print("numbers from", commit[:7])
 branch = "main" if "--live" in sys.argv else "test"
-subprocess.run(["wrangler", "pages", "deploy", str(here / "out"), "--project-name", "ratsdk", "--branch", branch, "--commit-dirty=true"], check=True, env=os.environ | {"CLOUDFLARE_ACCOUNT_ID": ACCOUNT})
+for folder, project in {"out": "ratsdk", "out-launch": "ratsdk-launch"}.items():
+    subprocess.run(["wrangler", "pages", "deploy", str(here / folder), "--project-name", project, "--branch", branch, "--commit-dirty=true"], check=True, env=os.environ | {"CLOUDFLARE_ACCOUNT_ID": ACCOUNT})
