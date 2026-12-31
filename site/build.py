@@ -237,6 +237,13 @@ for file in ("weigh.js", "scene.js", "page.js"):
     shutil.copy(here / "fat" / file, out / "fat" / file)
 shutil.copy(here / "fat-card.png", out / "fat" / "card.png")
 
+# How hungry is your program?
+(out / "hungry").mkdir()
+(out / "hungry" / "index.html").write_text((here / "hungry.html").read_text().replace("{{STYLE}}", style))
+for file in ["page.js", "count.js"]:
+    shutil.copy(here / "hungry" / file, out / "hungry" / file)
+shutil.copy(here / "hungry-card.png", out / "hungry" / "card.png")
+
 # Rat Run, the game
 (out / "run").mkdir()
 (out / "run" / "index.html").write_text((here / "run.html").read_text().replace("{{STYLE}}", style))

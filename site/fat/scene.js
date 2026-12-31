@@ -1,7 +1,7 @@
 "use strict";
-// The rat on its scale. Every shape is a formula, turned into triangles once, as for the piggy bank.
+// The rat on its scale, or next to a pile of cheese with data-scene="eat" on the canvas. Every shape is a formula, turned into triangles once, as for the piggy bank.
 const Scene = (() => {
-  const canvas = document.getElementById("stage");
+  const canvas = document.getElementById("stage"), eating = canvas.dataset.scene === "eat";
   const gl = canvas.getContext("webgl", { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: !!window.FILM });
   if (!gl) { canvas.parentElement.classList.add("flat"); return { set() {}, on: false }; }
   const { sin, cos, max, min, abs, hypot, sqrt, PI, floor } = Math;
@@ -141,6 +141,15 @@ const Scene = (() => {
   }
   const makeNeedle = () => join(tube([[0, -.07, 0], [0, .1, 0], [0, .33, 0]], (t) => .02 - .012 * t, [.83, .085, .032]), ball([0, 0, .01], [.045, .045, .03], BLACK));
 
+  // A wedge of cheese with holes, lying on its side.
+  function makeCheese() {
+    const holes = [[.1, .3, .16, .09], [-.16, .3, -.02, .065], [.17, .12, .27, .075], [-.02, .14, .29, .055], [.2, .3, -.1, .06], [-.3, .1, .2, .06]];
+    const f = (x, y, z) => { const side = (z * .5 + x * .866 - .2), other = (z * .5 - x * .866 - .2), d = smax(smax(smax(side, other, .05), -z - .33, .05), abs(y - .15) - .15, .05); return holes.reduce((d, [a, b, c, q]) => smax(d, q - hypot(x - a, y - b, -z - c + .1), .015), d) * .85; };
+    return net(f, [-.6, -.05, -.42], [.6, .36, .5], .03, (p) => { const deep = holes.some(([a, b, c, q]) => hypot(p[0] - a, p[1] - b, -p[2] - c + .1) < q + .012); return deep ? [.75, .3, .02] : [1, .5, .035]; });
+  }
+  // The pile, from the bottom up.
+  const PILE = [[3, 3], [3, 2], [2, 2], [2, 1], [1, 1]].flatMap(([a, b], j) => Array.from({ length: a * b }, (_, i) => { const u = i % a - (a - 1) / 2, v = floor(i / a) - (b - 1) / 2, q = sin(i * 12.9 + j * 78.2) * 43758.5, w = q - floor(q); return { x: 1.5 + u * .56 + (w - .5) * .1, y: j * .29, z: v * .6 + (w - .5) * .12, yaw: w * 6.3, far: hypot(u, v) }; }).sort((a, b) => a.far - b.far));
+
   // ---- Drawing
   const VS = `attribute vec3 p,n;attribute vec4 c;attribute vec2 w;uniform mat4 V;uniform mat4 M;uniform vec4 g;uniform float f;varying vec3 N,P,C;varying float A;
   vec3 grow(vec3 q,float s){float x=(q.x+.22)/.78,b=exp(-x*x*x*x)*s,h=q.y-.5,j=exp(-pow((q.x-.9)/.3,2.))*.2*smoothstep(.5,.8,q.y);
@@ -182,8 +191,9 @@ const Scene = (() => {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, i); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.STATIC_DRAW);
     return { v, i, n: I.length };
   }
-  const mesh = { rat: upload(makeRat()), dial: upload(makeDial()), needle: upload(makeNeedle()) };
-  [mesh.body, mesh.plate] = makeScale().map(upload);
+  const mesh = { rat: upload(makeRat()) };
+  if (eating) mesh.cheese = upload(makeCheese());
+  else { mesh.dial = upload(makeDial()); mesh.needle = upload(makeNeedle()); [mesh.body, mesh.plate] = makeScale().map(upload); }
   const floorAt = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, floorAt); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-14, 0, -9, 14, 0, -9, -14, 0, 5, 14, 0, 5]), gl.STATIC_DRAW);
   const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k]; return o; };
   // Move, turn around y, tilt around z, then size. `squash` makes it shorter and wider.
@@ -195,18 +205,22 @@ const Scene = (() => {
 
   // ---- `fat` goes from 0 to 1. The plate sinks and the needle turns with it.
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const st = { t: 0, want: .12, fat: .12, speed: 0, dip: 0, dipV: 0, needle: .12, needleV: 0, drag: 0, held: false, jump: 0 };
+  const st = { t: 0, want: .12, fat: .12, speed: 0, dip: 0, dipV: 0, needle: .12, needleV: 0, drag: 0, held: false, jump: 0, bites: [], next: .6, chew: 0, pile: PILE.map(() => 0) };
   let visible = true, W = 0, H = 0;
   function draw() {
     const dpr = window.FILM || min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     if (W !== w * dpr || H !== h * dpr) { W = canvas.width = w * dpr; H = canvas.height = h * dpr; }
-    const near = 1, far = 40, dist = 11, wide = max(4.7, 3.75 * w / h), fx = 2 * dist / wide, fy = fx * w / h, yaw = -.3 + st.drag, pit = .16;
-    const T = [-.12, 1.52, 0], E = [T[0] + dist * sin(yaw) * cos(pit), T[1] + dist * sin(pit), T[2] + dist * cos(yaw) * cos(pit)];
+    const near = 1, far = 40, dist = 11, wide = eating ? max(6.3, 3.4 * w / h) : max(4.7, 3.75 * w / h), fx = 2 * dist / wide, fy = fx * w / h, yaw = -.3 + st.drag, pit = .16;
+    const T = eating ? [-.3, .98, 0] : [-.12, 1.52, 0], E = [T[0] + dist * sin(yaw) * cos(pit), T[1] + dist * sin(pit), T[2] + dist * cos(yaw) * cos(pit)];
     const cy = cos(yaw), sy = sin(yaw), cp = cos(pit), sp = sin(pit), R = [cy, 0, -sy], U = [-sy * sp, cp, -cy * sp], F = [sy * cp, sp, cy * cp], dot = (a) => -(a[0] * E[0] + a[1] * E[1] + a[2] * E[2]);
     const VP = mul([fx, 0, 0, 0, 0, fy, 0, 0, 0, 0, -(far + near) / (far - near), -1, 0, 0, -2 * far * near / (far - near), 0], [R[0], U[0], F[0], 0, R[1], U[1], F[1], 0, R[2], U[2], F[2], 0, dot(R), dot(U), dot(F), 1]);
     const t = st.t, sink = -.05 * st.fat - st.dip, one = [1, 1, 1, 0], none = [0, 0, t, 0], breathe = sin(t * 2) * .006;
-    const list = [
+    const list = eating ? [
+      [mesh.rat, place({ x: -1.15, y: st.jump, tilt: -.05 * st.chew, squash: breathe + .035 * st.chew, size: .9 }), [0, 0, t, 0], 0, .12],
+      ...PILE.flatMap((c, i) => st.pile[i] > .01 ? [[mesh.cheese, place({ x: c.x, y: c.y + (1 - st.pile[i]) ** 2 * 1.6, z: c.z, yaw: c.yaw, size: .74 * min(1, st.pile[i] * 3) }), none, 0, 0]] : []),
+      ...st.bites.map((b) => { const q = b.t, e = q * q * (3 - 2 * q); return [mesh.cheese, place({ x: mix(b.x, .13, e), y: mix(b.y, .56, e) + sin(q * PI) * .55, z: mix(b.z, 0, e), yaw: q * 5, tilt: q * 4, size: .46 * (1 - ease((q - .82) / .18)) }), none, 0, 0]; }),
+    ] : [
       [mesh.body, place({}), none, 0, 0],
       [mesh.plate, place({ y: sink }), none, .8, 0],
       [mesh.dial, place({}), none, 0, 0],
@@ -225,16 +239,27 @@ const Scene = (() => {
     gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     gl.useProgram(ground.p); gl.uniformMatrix4fv(ground.u.V, false, VP);
     const day = document.documentElement.dataset.theme === "light", k = day ? .34 : .75;
-    gl.uniform4fv(ground.u.S, [0, .1, 1.5, k, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0]); gl.uniform4fv(ground.u.L, day ? [0, 0, 0, 0] : [.13, .055, .045, 1]);
+    gl.uniform4fv(ground.u.S, eating ? [-1.2, .05, 1.35, k, 1.5, .1, 1.25, k * ease(st.want * 9), 0, 0, 1, 0, 0, 0, 1, 0] : [0, .1, 1.5, k, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0]); gl.uniform4fv(ground.u.L, day ? [0, 0, 0, 0] : [.13, .055, .045, 1]);
     for (const n of Object.values(main.a)) gl.disableVertexAttribArray(n);
     gl.bindBuffer(gl.ARRAY_BUFFER, floorAt); gl.enableVertexAttribArray(ground.a.p); gl.vertexAttribPointer(ground.a.p, 3, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.depthMask(true); gl.disable(gl.BLEND); gl.useProgram(main.p); paint(false);
   }
   const roundZ = (a) => new Float32Array([cos(a), sin(a), 0, 0, -sin(a), cos(a), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const count = () => st.want > 0 ? max(1, Math.round(st.want * PILE.length)) : 0;
   // Three springs: the belly, the plate and the needle.
   function step(dt) {
     st.t += dt;
-    if (still) { st.fat = st.needle = st.want; st.speed = 0; return; }
+    if (still) { st.fat = st.needle = st.want; st.speed = 0; if (eating) st.pile = PILE.map((_, i) => +(i < count())); return; }
+    if (eating) {
+      const n = count();
+      for (let i = 0; i < PILE.length; i++) { const up = i < n; if (up && st.pile[i] < 1 && (i < 3 || st.pile[i - 3] > .25)) st.pile[i] = min(1, st.pile[i] + dt * 3.2); if (!up) st.pile[i] = max(0, st.pile[i] - dt * 5); }
+      if ((st.next -= dt) < 0 && n && st.pile[n - 1] === 1) { const c = PILE[n - 1]; st.bites.push({ t: 0, x: c.x, y: c.y + .25, z: c.z }); st.next = mix(1.5, .2, st.want); }
+      for (const b of st.bites) { b.t += dt / .62; if (b.t >= 1) st.speed = 1; }
+      st.bites = st.bites.filter((b) => b.t < 1);
+      st.speed = max(0, st.speed - dt * 1.7); st.chew = st.speed * abs(sin(st.t * 17));
+      if (!st.held) st.drag *= 1 - min(1, dt * 3);
+      return;
+    }
     for (let left = dt; left > 0; left -= .008) {
       const h = min(left, .008);
       st.speed += ((st.want - st.fat) * 60 - st.speed * 7) * h; st.fat = max(0, st.fat + st.speed * h);
@@ -247,7 +272,7 @@ const Scene = (() => {
   function loop(now) { if (window.FILM) return; const dt = min(.05, (now - last) / 1000); last = now; if (visible && !document.hidden) { step(dt); draw(); } requestAnimationFrame(loop); }
   new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(canvas);
   let from = 0;
-  canvas.onpointerdown = (e) => { st.held = true; from = e.clientX; canvas.setPointerCapture(e.pointerId); st.dipV += .9; };
+  canvas.onpointerdown = (e) => { st.held = true; from = e.clientX; canvas.setPointerCapture(e.pointerId); st.dipV += .9; st.next = 0; };
   canvas.onpointermove = (e) => { if (st.held) { st.drag = clamp(st.drag - (e.clientX - from) * .006, -1.1, 1.1); from = e.clientX; } };
   canvas.onpointerup = canvas.onpointercancel = () => { st.held = false; };
   requestAnimationFrame(loop);

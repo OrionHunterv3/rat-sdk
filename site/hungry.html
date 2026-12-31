@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How hungry is your Solana program?</title>
+<meta name="description" content="Paste the address of any Solana program. A rat looks at its latest transactions and tells you how much compute it eats.">
+<meta property="og:title" content="How hungry is your Solana program?">
+<meta property="og:description" content="Paste its address. The rat counts how much compute it eats.">
+<meta property="og:url" content="https://ratsdk.fun/hungry/">
+<meta property="og:image" content="https://ratsdk.fun/hungry/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#0b0d11">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
+{{STYLE}}
+<style>
+nav, main { max-width: 1080px }
+main { padding-top: 56px }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); grid-template-areas: "say stage" "result stage"; grid-template-rows: auto 1fr; gap: 0 32px }
+.say { grid-area: say }
+h1 { margin: 0; color: var(--strong); font-size: clamp(36px, 5.2vw, 58px); line-height: 1.04; letter-spacing: -.035em; font-weight: 600; text-wrap: balance }
+h1 em { color: var(--red); font-style: normal }
+.lead { margin: 16px 0 0; font-size: 18px }
+#form { display: flex; gap: 8px; margin: 26px 0 0; padding: 6px; border: 1px solid var(--line); border-radius: 14px }
+#form:focus-within { border-color: var(--red) }
+#form input { flex: 1; min-width: 0; padding: 9px 12px; border: 0; outline: 0; background: none; color: var(--strong); font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace }
+#form input::placeholder { color: var(--soft); opacity: 1 }
+#form button { flex: none; padding: 9px 18px; border: 0; border-radius: 9px; background: #d5330d; color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer }
+#form button:hover { background: #bd2c0a }
+#form button[disabled] { opacity: .6; cursor: default }
+.tries { margin: 12px 0 0; color: var(--soft); font-size: 14px }
+.tries button, #actions button { padding: 5px 12px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--strong); font: inherit; font-size: 14px; cursor: pointer }
+.tries button { margin-left: 6px }
+.tries button:hover, #actions button:hover { border-color: var(--red) }
+#stage-box { grid-area: stage; position: relative; align-self: start; height: 410px; margin-top: 6px }
+#stage { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent) }
+#stage:active { cursor: grabbing }
+#stage-box.flat { display: none }
+#result { grid-area: result; min-height: 236px; margin-top: 30px }
+#who { margin: 0; color: var(--soft); font-size: 15px; overflow-wrap: anywhere }
+#size { margin: 2px 0 0; color: var(--strong); font-size: clamp(42px, 6vw, 64px); line-height: 1.05; letter-spacing: -.04em; font-weight: 600; font-variant-numeric: tabular-nums }
+#size small { margin-left: 8px; color: var(--soft); font-size: 18px; letter-spacing: 0; font-weight: 400 }
+#name { margin: 6px 0 0; color: var(--red); font-size: 22px; font-weight: 600; letter-spacing: -.02em }
+#facts { margin: 12px 0 0; padding: 0; list-style: none }
+#facts li { margin: 4px 0 }
+#facts b { color: var(--strong); font-weight: 600; font-variant-numeric: tabular-nums }
+#actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px }
+#actions button { padding: 8px 16px; font-size: 15px }
+#oops { margin: 0; color: var(--strong); font-size: 18px }
+.more { max-width: 760px; margin-top: 72px }
+.more h2 { margin: 0 0 10px; color: var(--strong); font-size: 28px; line-height: 1.15; letter-spacing: -.03em; font-weight: 600 }
+.kinds td, .kinds th { white-space: nowrap; font-variant-numeric: tabular-nums }
+.kinds th:first-child { max-width: 260px; overflow: hidden; text-overflow: ellipsis }
+@media (max-width: 860px) {
+  main { padding-top: 32px }
+  .top { grid-template-columns: minmax(0, 1fr); grid-template-areas: "say" "stage" "result"; grid-template-rows: none }
+  #stage-box { height: min(66vw, 360px); margin-top: 12px }
+  #result { margin-top: 12px; min-height: 0 }
+  .more { margin-top: 56px }
+}
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="../learn/">learn</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<div class="top">
+<div class="say">
+<h1>How hungry is <em>your program?</em></h1>
+<p class="lead">Paste the address of any Solana program. The rat checks how much compute it eats in real transactions.</p>
+<noscript><p>This page needs JavaScript to read the chain.</p></noscript>
+<form id="form" class="js-only" autocomplete="off"><input id="where" type="text" placeholder="Program address or explorer link" aria-label="Program address or explorer link" spellcheck="false" autocapitalize="off" autocorrect="off"><button id="go">Feed it</button></form>
+<p class="tries js-only">Try <button type="button" data-try="Jupiter">Jupiter</button><button type="button" data-try="Token">Token</button><button type="button" data-try="Orca">Orca</button></p>
+</div>
+<div id="stage-box"><canvas id="stage" data-scene="eat" role="img" aria-label="A rat eating a pile of cheese. The pile shows how much compute the program uses."></canvas></div>
+<div id="result" aria-live="polite">
+<div id="weight" hidden>
+<p id="who"></p>
+<p id="size"></p>
+<p id="name"></p>
+<ul id="facts"></ul>
+<div id="actions"><button type="button" id="post">Post it</button><button type="button" id="save">Save the picture</button><button type="button" id="link">Copy the link</button></div>
+</div>
+<p id="oops" hidden></p>
+</div>
+</div>
+
+<section class="more" id="known" hidden>
+<h2>What it ate</h2>
+<p id="sample"></p>
+<div class="wide"><table class="kinds"><thead><tr><th scope="col">Instruction</th><th scope="col">Calls</th><th scope="col">Usually</th><th scope="col">Range</th><th scope="col">With the programs it calls</th></tr></thead><tbody id="kinds"></tbody></table></div>
+</section>
+
+<section class="more">
+<h2>Why it matters</h2>
+<p>Solana counts the work that a program does in compute units. One transaction can use 1.4 million of them at most, and a program that needs less leaves more room for others in the same transaction. When Solana is busy, people pay a priority fee for each unit that they ask for, so a light program can also be cheaper to use.</p>
+<p>A big number isn’t always bad, since some programs do a lot. To see the same program written in different frameworks, look at <a href="../">our benchmark</a>. To see how much room yours takes, <a href="../fat/">put it on the scale</a>.</p>
+</section>
+
+<section class="more">
+<h2>How the rat counts</h2>
+<p>Your browser asks a public Solana server for the program’s latest transactions and reads the numbers that Solana wrote in their logs. We never see the address. The big number is what the program itself used in the middle one of those transactions, without the work of other programs that it calls. It skips failed transactions, and it only sees the last few, so it can change from one minute to the next.</p>
+</section>
+</main>
+<script src="../theme.js"></script>
+<script src="../fat/weigh.js"></script>
+<script src="count.js"></script>
+<script src="../fat/scene.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
