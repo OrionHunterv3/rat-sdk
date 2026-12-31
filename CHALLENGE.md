@@ -18,6 +18,6 @@ There are 100 CHEESE on Solana devnet, and every one of them is locked in our [e
 
 **The program there is the one from before 31 December.** Its source is [at 5849063](https://github.com/fwmu/rat-sdk/blob/5849063/escrow/src/lib.rt). Since then the taker also says which coins they mean, after [a report](https://github.com/fwmu/rat-sdk/issues/20) that a maker could swap them. That protects takers, and doesn't change who can get the cheese.
 
-**Where to start:** [what is proven](docs/proofs.md#what-is-proven), and more usefully what isn't, then the [26 attacks](bench/src/escrow.rs) that already failed. [`cheese.js`](bench/client/cheese.js) is the script that set this up, and `npx rat-sdk client escrow/src/lib.rt escrow.ts` writes a TypeScript client for the calls.
+**Where to start:** [what is proven](docs/proofs.md#what-is-proven), and more usefully what isn't, then the [28 attacks](bench/src/escrow.rs) that already failed. [`cheese.js`](bench/client/cheese.js) is the script that set this up, and `npx rat-sdk client escrow/src/lib.rt escrow.ts` writes a TypeScript client for the calls.
 
 Found something that doesn't get the cheese but still looks wrong? Open an issue for that too. We'll credit you.

@@ -16,6 +16,7 @@ from vault import DATA, NAMED, explore
 so = File(sys.argv[1] if len(sys.argv) > 1 else File(__file__).with_name("bounty.so")).read_bytes()
 close = sys.argv[2:] == ["close"]
 known, needs = {}, {}
+PER_BYTE = 2575  # lamports, since step 3 of SIMD-0437. The calls include balances on both sides of the minimum, so a change shows up here.
 
 
 def names(t):
@@ -89,14 +90,18 @@ def compare(c):
         # The path says that the call fails exactly when Solana's own reason to refuse the amount is there.
         assert p.stopped == (asked > int(user["lamports"])), c
     # An account can't be left with some lamports, but less than Solana's minimum for its size.
-    poor = lambda raw: 0 < int.from_bytes(raw[72:80], "little") < (128 + len(raw) - DATA) * 6960
-    stop += [f"account {i} is left with less than the minimum" for i in room if poor(after[i]) and not poor(room[i])]
+    # One that already had less may keep that or get more, but not go lower.
+    held = lambda raw: int.from_bytes(raw[72:80], "little")
+    low = lambda i: 0 < held(after[i]) < (128 + len(after[i]) - DATA) * PER_BYTE and not 0 < held(room[i]) <= held(after[i])
+    stop += [f"account {i} is left with less than the minimum" for i in room if low(i)]
     if c["code"] == 0:
         assert not stop, (stop, c)
         for i in room:
             x, got = c["after"][i], after[i]
-            assert got[8:40].hex() + got[40:72].hex() == x["key"] + x["by"] and got[DATA:DATA + int.from_bytes(got[80:88], "little")].hex() == x["data"], c
-            assert int.from_bytes(got[72:80], "little") == int(x["lamports"]), c
+            assert got[8:40].hex() == x["key"] and held(got) == int(x["lamports"]), c
+            # Solana deletes an account that is left with nothing: no data, and back to the System program.
+            by, holds = (got[40:72], got[DATA:DATA + int.from_bytes(got[80:88], "little")]) if held(got) else (bytes(32), b"")
+            assert by.hex() == x["by"] and holds.hex() == x["data"], c
         return "both do it, and every byte is the same", path
     elif not stop:
         # Writing the same bytes to a read-only account is refused too, and that leaves no difference to see.
