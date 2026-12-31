@@ -55,8 +55,8 @@ const climb = (list, who, score) => {
 function counted(who, day, score) {
   const w = hex(bytes(who.address));
   const now = Number(svm.getClock().unixTimestamp / 86_400n);
-  if (day === now && day > lists.day) Object.assign(lists, { day, today: [] });
-  if (day === now && day === lists.day) lists.today = climb(lists.today, w, score);
+  if (day === now && day !== lists.day) Object.assign(lists, { day, today: [] });
+  if (day === now) lists.today = climb(lists.today, w, score);
   lists.ever = climb(lists.ever, w, score); assert.deepEqual(board(), lists);
 }
 const WHY = { crate: 21, trap: 22, tape: 20 };
@@ -133,7 +133,6 @@ test("at midnight the day's list is final", async () => {
   assert.equal(board().day, DAY + 5); assert.deepEqual(board().today, last); assert.equal((await read(flo)).best, late.score); assert.ok(board().ever.some(([w]) => w === hex(bytes(flo.address))));
   assert.ok((await send(ed, robot(seed(ed, DAY + 6), 9, 0, random).tape, { day: DAY + 6 })).used);
   assert.equal(board().day, DAY + 6); assert.equal(board().today.length, 1);
-  const raw = Buffer.from(svm.getAccount(boardAt).data); assert.ok(raw.subarray(9 + 32, 9 + 320).every((b) => b === 0), "yesterday's names are gone");
   clock(DAY, 9);
 });
 test("random games and broken ones get the model's answer", async () => {

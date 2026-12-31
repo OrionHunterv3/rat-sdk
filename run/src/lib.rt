@@ -55,7 +55,8 @@ fn play(input: Input<4>) -> Result<(), u64> {
     if !player.is_signer() { return Err(refuse(NOT_SIGNED)); }
     // A game may start before midnight and arrive after it. It still counts for the player and for the best of all time.
     let now = (sysvar::clock().time / 86_400) as u64;
-    if day as u64 != now && day as u64 + 1 != now { return Err(refuse(WRONG_DAY)); }
+    let late = now.wrapping_sub(day as u64);
+    if late > 1 { return Err(refuse(WRONG_DAY)); }
     let who = *player.key();
     let (address, bump) = pda::find(&[b"run", &who], input.program)?;
     if !same(record.key(), &address) { return Err(refuse(WRONG_RECORD)); }
@@ -89,28 +90,22 @@ fn play(input: Input<4>) -> Result<(), u64> {
     r.games.set(r.games.get() + 1);
 
     let b = board.load_mut::<Board>(input.program)?;
+    climb(&mut b.ever, &mut b.ever_scores, &who, score);
     // The day's list is only for games of that day that arrive on it, so at midnight it's final.
-    if day as u64 == now && now >= b.day.get() {
-        if now > b.day.get() {
+    if late == 0 {
+        if now != b.day.get() {
             b.day.set(now);
-            b.today = [[0; 32]; PLACES];
             b.today_scores = [U64::new(0); PLACES];
         }
         climb(&mut b.today, &mut b.today_scores, &who, score);
     }
-    climb(&mut b.ever, &mut b.ever_scores, &who, score);
     Ok(())
 }
 
 /// Puts a score in its place, if it's the player's best on this list and good enough for it. Who got there first stays above.
 fn climb(who: &mut [Address; PLACES], scores: &mut [U64; PLACES], player: &Address, score: u64) {
-    let mut at = PLACES - 1;
-    for i in 0..PLACES {
-        if scores[i].get() != 0 && same(&who[i], player) {
-            at = i;
-            break;
-        }
-    }
+    let mut at = 0;
+    while at < PLACES - 1 && (scores[at].get() == 0 || !same(&who[at], player)) { at += 1; }
     if scores[at].get() >= score { return; }
     while at > 0 && scores[at - 1].get() < score {
         who[at] = who[at - 1];

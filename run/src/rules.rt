@@ -75,13 +75,12 @@ impl Track {
 }
 
 /// The most rows that a run can have. The page stops there too.
-pub const LONGEST: u32 = 3600;
+pub const LONGEST: usize = 3600;
 
 /// Runs the tape again. The score, or why it isn't a run.
 pub fn replay(seed: u16, tape: &[u8]) -> Result<u32, u64> {
-    if tape.len() < 2 || tape[0] > 3 { return Err(BAD_TAPE); }
+    if tape.len() < 2 || tape.len() > 1 + LONGEST / 4 || tape[0] > 3 { return Err(BAD_TAPE); }
     let rows = (tape.len() as u32 - 1) * 4 - tape[0] as u32;
-    if rows > LONGEST { return Err(BAD_TAPE); }
     let mut track = Track::new(seed);
     let (mut lane, mut air, mut cheese, mut at) = (1u32, 0u32, 0u32, 0u32);
     for moves in &tape[1..] {

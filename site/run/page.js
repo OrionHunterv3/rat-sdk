@@ -65,6 +65,8 @@ async function look() {
   showlist(); marks(); quietly(everyone);
 }
 const MOST_SHOWN = 20, crowd = {};
+/** Our own wallet, which tries new versions of the program on devnet with a robot. */
+const TESTER = "5fE3kynUH3xSyAivBZeXbhkyKN2WJnYZtVzX8tiQKpT3";
 const fromBoard = (b, on) => ({ today: b.day === today() ? b.today.map(p => ({ ...p, on })) : [], ever: b.ever.map(p => ({ ...p, on })) });
 /** Mainnet's list has its ten best. Of the free players it takes all, from their own records. */
 async function everyone() {
@@ -78,9 +80,9 @@ async function everyone() {
       for (let i = 0; i < 3 && !all; i++) { if (i) await pause(2500 * i); try { all = await rpc("devnet", "getProgramAccounts", to58(program("devnet")), { encoding: "base64", commitment: "confirmed", filters: [{ dataSize: 73 }] }) } catch {} }
       if (!all) {   // too many questions for one server: the ten best are in one account
         const { value } = await rpc("devnet", "getAccountInfo", to58(await own(program("devnet"), text("board"))), { encoding: "base64", commitment: "confirmed" });
-        crowd.devnet ??= fromBoard(lists(from64(value.data[0])), "devnet"); return;
+        crowd.devnet ??= fromBoard(lists(from64(value.data[0])), "devnet"); for (const l of Object.values(crowd.devnet)) { const i = l.findIndex(p => to58(p.who) === TESTER); if (i >= 0) l.splice(i, 1) } return;
       }
-      all = all.map(({ account }) => from64(account.data[0])).filter(d => d[0] === 1).map(d => ({ who: d.slice(1, 33), ...record(d) }));
+      all = all.map(({ account }) => from64(account.data[0])).filter(d => d[0] === 1).map(d => ({ who: d.slice(1, 33), ...record(d) })).filter(p => to58(p.who) !== TESTER);
       crowd.devnet = { today: all.filter(p => p.day === today() && p.today).map(p => ({ who: p.who, score: p.today, on: "devnet" })), ever: all.filter(p => p.best).map(p => ({ who: p.who, score: p.best, on: "devnet" })) };
     }),
   ]);
