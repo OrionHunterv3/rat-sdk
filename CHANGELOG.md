@@ -9,6 +9,8 @@ For programs that use many accounts, such as ones that swap through Jupiter. [ho
 - `part!`, for lists in a state, and `U16`.
 - `start` fills in a new account in place, for a state that is too big for the stack.
 - `address("…")`: addresses as text, worked out when you build.
+- `system::transfer_signed` sends SOL out of an address of your program, such as a vault.
+- `rest.close` closes an account into one that may be named twice, such as a shop's owner who is also the customer.
 
 ## The npm package 0.6.0, not released yet
 

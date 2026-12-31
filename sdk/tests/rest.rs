@@ -15,6 +15,7 @@ mod with_rest {
     instructions! {
         0 => sum,
         1 => start,
+        2 => close,
     }
 
     /// Accounts: one to write the sum to, one more, then any number to add up.
@@ -35,6 +36,11 @@ mod with_rest {
             return Err(refuse(10));
         }
         Ok(())
+    }
+    /// Data: which named account to close, and which of the rest gets its lamports.
+    fn close(mut input: InputRest<2>) -> Result<(), u64> {
+        let (n, to) = (input.data[0] as usize, input.data[1] as usize);
+        input.rest.close(&mut input.accounts, n, to)
     }
     fn start(mut input: InputRest<1>) -> Result<(), u64> {
         let t = input.accounts[0].start::<Table>(input.program)?;
@@ -66,6 +72,26 @@ fn the_rest_may_repeat() {
     assert_eq!(call_rest(&a, &[0, 0, 1], &[0], &id).0, ERR_DUPLICATE, "the named ones may not");
     assert_eq!(call_rest(&a, &[0], &[0], &id).0, ERR_ACCOUNTS);
     assert_eq!(call_rest(&a, &[], &[0], &id).0, ERR_ACCOUNTS);
+}
+
+#[test]
+fn closes_into_one_that_may_repeat() {
+    let id = [9; 32];
+    let new = |key: u8| Acc { flags: [true; 3], key: [key; 32], owner: id, lamports: 100 * key as u64, data: vec![key; 3] };
+    let a = [new(1), new(2), new(3)];
+    // Named 0 and 1, then the rest: account 2, account 0 again, account 1 again.
+    let from = [0, 1, 2, 0, 1];
+    let run = |n: u8, to: u8| {
+        let (code, b, s) = call_rest(&a, &from, &[2, n, to], &id);
+        (code, s.iter().map(|s| b[(s + 72) / 8]).collect::<Vec<_>>(), s.iter().map(|s| b[(s + 80) / 8]).collect::<Vec<_>>())
+    };
+    assert_eq!(run(1, 0), (0, vec![100, 0, 500], vec![3, 0, 3]));
+    assert_eq!(run(1, 1), (0, vec![300, 0, 300], vec![3, 0, 3]), "it gets the lamports once");
+    assert_eq!(run(0, 2), (0, vec![0, 300, 300], vec![0, 3, 3]));
+    let same = (vec![100, 200, 300], vec![3, 3, 3]);
+    for (n, to, code) in [(1, 2, ERR_DUPLICATE), (0, 1, ERR_DUPLICATE), (2, 0, ERR_ACCOUNTS), (0, 3, ERR_ACCOUNTS)] {
+        assert_eq!(run(n, to), (code, same.0.clone(), same.1.clone()), "{n} into {to} changes nothing");
+    }
 }
 
 #[test]
