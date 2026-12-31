@@ -1,0 +1,54 @@
+//! The rules that guard the SOL. Rattle proves each `ensures` below, for every possible input.
+//! The lines with `#[total]` and `ensures` are for Rattle. The rest is what runs on Solana.
+
+pub const TOO_MUCH: u64 = 10;
+pub const NOT_ALLOWED: u64 = 11;
+
+/// What is left once `amount` leaves, or why it can't.
+#[inline(always)]
+#[total]
+pub fn after_take(amount: u64, balance: u64) -> Result<u64, u64>
+    ensures exact { (left : _) → result ≡ Ok left → left + amount ≡ balance }
+    ensures never_stuck { (code : _) → result ≡ Err code → balance < amount }
+{
+    if amount > balance { return Err(TOO_MUCH); }
+    Ok(balance - amount)
+}
+
+/// Whether the right key signed: the agent's to pay, and the owner's for everything else. 0 is yes, and anything else is the error.
+#[inline(always)]
+#[total]
+pub fn signed_by(signed: bool, is_them: bool) -> u64
+    ensures only_them { result ≡ 0 → (signed ≡ true) × (is_them ≡ true) }
+    ensures never_stuck { signed ≡ true → is_them ≡ true → result ≡ 0 }
+{
+    if !signed { return NOT_ALLOWED; }
+    if !is_them { return NOT_ALLOWED; }
+    0
+}
+
+pub const OVER_LIMIT: u64 = 12;
+
+/// What has left today once `amount` leaves too, or why it can't. `most` is the limit.
+#[inline(always)]
+#[total]
+pub fn after_spend(now: i64, day: i64, spent: u64, amount: u64, most: u64) -> Result<u64, u64>
+    ensures never_over { (after : _) → result ≡ Ok after → after ≤ most }
+    ensures counts_it { (after : _) → result ≡ Ok after → amount ≤ after }
+    ensures counts_the_day { (after : _) → result ≡ Ok after → now -ℤ day <ℤ pos 86400 → after ≡ spent + amount }
+    ensures never_stuck { (code : _) → result ≡ Err code → most < spent + amount }
+{
+    let today = if now.saturating_sub(day) >= 86_400 { 0 } else { spent };
+    if today > most || amount > most - today { return Err(OVER_LIMIT); }
+    Ok(today + amount)
+}
+
+/// When the day began that `now` is in.
+#[inline(always)]
+#[total]
+pub fn day_after(now: i64, day: i64) -> i64
+    ensures same_day { now -ℤ day <ℤ pos 86400 → result ≡ day }
+    ensures now_or_same { (result ≡ now) ⊎ (result ≡ day) }
+{
+    if now.saturating_sub(day) >= 86_400 { now } else { day }
+}

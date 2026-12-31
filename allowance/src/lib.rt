@@ -1,0 +1,100 @@
+//! Pocket money for an AI agent. The agent's own key can spend so much SOL a day and no more, and only the owner can change that.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+pub mod rules;
+
+use rat_sdk::{instructions, pda, refuse, same, state, state::State, system, sysvar, Address, Args, Input, I64, U64};
+use rules::{after_spend, after_take, day_after, signed_by, TOO_MUCH};
+
+pub const WRONG_ADDRESS: u64 = 13;
+
+state! {
+    /// Its address comes from "allowance", the owner and the agent. It also holds the SOL, so anyone can add to it with a plain transfer.
+    pub struct Allowance = 1 {
+        owner: Address,
+        agent: Address,
+        /// The most lamports that can leave in a day. 0 stops the agent.
+        most: U64,
+        /// When the last day began, and what has left since. A day begins with the first payment after the last one ended.
+        day: I64,
+        spent: U64,
+    }
+}
+
+instructions! {
+    0 => open,
+    1 => pay,
+    2 => set,
+    3 => close,
+}
+
+/// Makes an allowance for an agent, and puts the first SOL in.
+/// accounts: [owner: signer mut, allowance: mut, agent, system]
+/// data: [most: u64, lamports: u64]
+fn open(input: Input<4>) -> Result<(), u64> {
+    let [mut owner, mut allowance, agent, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let most = args.u64()?;
+    let lamports = args.u64()?;
+    args.end()?;
+    let (o, a) = (*owner.key(), *agent.key());
+    let (address, bump) = pda::find(&[b"allowance", &o, &a], input.program)?;
+    if !same(allowance.key(), &address) { return Err(refuse(WRONG_ADDRESS)); }
+    system::create(&mut owner, &mut allowance, Allowance::SPACE, input.program, &[&[b"allowance", &o, &a, &[bump]]])?;
+    allowance.store(input.program, Allowance { owner: o, agent: a, most: U64::new(most), day: I64::new(0), spent: U64::new(0) })?;
+    system::transfer(&mut owner, &mut allowance, lamports)
+}
+
+/// The agent pays someone, if there's enough left for today.
+/// accounts: [agent: signer, allowance: mut, to: mut]
+/// data: [lamports: u64]
+fn pay(input: Input<3>) -> Result<(), u64> {
+    let [agent, mut allowance, mut to] = input.accounts;
+    let mut args = Args::new(input.data);
+    let lamports = args.u64()?;
+    args.end()?;
+    let s = allowance.load_mut::<Allowance>(input.program)?;
+    let answer = signed_by(agent.is_signer(), same(agent.key(), &s.agent));
+    if answer != 0 { return Err(refuse(answer)); }
+
+    let now = sysvar::clock().time;
+    let spent = after_spend(now, s.day.get(), s.spent.get(), lamports, s.most.get()).map_err(refuse)?;
+    s.day.set(day_after(now, s.day.get()));
+    s.spent.set(spent);
+
+    // Solana needs the account to keep a little.
+    let least = sysvar::rent(Allowance::SPACE)?;
+    let left = after_take(lamports, allowance.lamports().saturating_sub(least)).map_err(refuse)?;
+    let sum = to.lamports().checked_add(lamports).ok_or_else(|| refuse(TOO_MUCH))?;
+    allowance.set_lamports(left + least);
+    to.set_lamports(sum);
+    Ok(())
+}
+
+/// The owner changes how much can leave in a day.
+/// accounts: [owner: signer, allowance: mut]
+/// data: [most: u64]
+fn set(input: Input<2>) -> Result<(), u64> {
+    let [owner, mut allowance] = input.accounts;
+    let mut args = Args::new(input.data);
+    let most = args.u64()?;
+    args.end()?;
+    let s = allowance.load_mut::<Allowance>(input.program)?;
+    let answer = signed_by(owner.is_signer(), same(owner.key(), &s.owner));
+    if answer != 0 { return Err(refuse(answer)); }
+    s.most.set(most);
+    Ok(())
+}
+
+/// The owner takes everything back, and the agent can't pay any more.
+/// accounts: [owner: signer mut, allowance: mut]
+/// data: []
+fn close(input: Input<2>) -> Result<(), u64> {
+    let [mut owner, mut allowance] = input.accounts;
+    Args::new(input.data).end()?;
+    let s = allowance.load_mut::<Allowance>(input.program)?;
+    let answer = signed_by(owner.is_signer(), same(owner.key(), &s.owner));
+    if answer != 0 { return Err(refuse(answer)); }
+    allowance.close(&mut owner);
+    Ok(())
+}

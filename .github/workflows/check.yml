@@ -291,6 +291,7 @@ jobs:
           copy launchpad launchpad/rat/src
           copy escrow escrow/src
           copy staking staking/src
+          copy allowance allowance/src
           copy probe bench/probe/src
           for n in counter transfer-sol pda-rent-payer program-derived-addresses; do copy port_${n//-/_} ports/$n/src; done
           copy starter starter/template/src
