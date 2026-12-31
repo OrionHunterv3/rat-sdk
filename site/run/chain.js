@@ -45,6 +45,37 @@ export function games(wire, program) {
   }
   return out;
 }
+const text32 = t => from58(t), BUDGET = text32("ComputeBudget111111111111111111111111111111"), GUARD = text32("L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95");
+/**
+ * Whether a wallet gave back this run and nothing else. It may set a fee, and it may add Lighthouse, whose checks can only
+ * make a transaction fail. Anything else in there would be signed for too, so then it's no.
+ */
+export function only(wire, program, me, run, most = 5_000_000) {
+  let i = 0, plays = 0, units = 1_400_000, price = 0n;
+  const size = () => { let n = 0; for (let s = 0; ; s += 7) { const b = wire[i++]; n |= (b & 127) << s; if (!(b & 128)) return n } };
+  if (size() !== 1) return false;   // one signature: nobody else has a part in it
+  i += 64;
+  const fresh = wire[i] & 128;
+  if (fresh && wire[i++] !== 128) return false;
+  if (wire[i] !== 1) return false;
+  i += 3;
+  const keys = Array.from({ length: size() }, () => wire.subarray(i, i += 32));
+  if (!keys.length || !same(keys[0], me)) return false;
+  i += 32;
+  for (let n = size(); n; n--) {
+    const who = keys[wire[i++]], accounts = Array.from({ length: size() }, () => keys[wire[i++]]), long = size(), data = wire.subarray(i, i += long);
+    if (!who) return false;
+    if (same(who, BUDGET)) {
+      const v = new DataView(data.buffer, data.byteOffset, data.length);
+      if (data[0] === 2 && long === 5) units = Math.min(units, v.getUint32(1, true)); else if (data[0] === 3 && long === 9) price = v.getBigUint64(1, true); else if (data[0] !== 1 && data[0] !== 4) return false;
+    } else if (same(who, program)) {
+      if (long !== run.length || !same(data, run) || accounts.length !== 4 || !accounts[0] || !same(accounts[0], me)) return false;
+      plays++;
+    } else if (!same(who, GUARD)) return false;
+  }
+  if (fresh && size()) return false;   // accounts from a table, which can't be seen here
+  return i === wire.length && plays === 1 && price * BigInt(units) / 1_000_000n <= BigInt(most);
+}
 /** The two lists of the board account. */
 export function lists(data) {
   const v = new DataView(data.buffer, data.byteOffset), list = at => Array.from({ length: 10 }, (_, i) => ({ who: data.slice(at + i * 32, at + i * 32 + 32), score: Number(v.getBigUint64(at + 320 + i * 8, true)) })).filter(p => p.score);

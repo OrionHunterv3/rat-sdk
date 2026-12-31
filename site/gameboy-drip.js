@@ -1,6 +1,6 @@
-// The worker at ratsdk.fun/gameboy/drip: 0.02 test SOL for a new Game Boy, or 0.003 for a rat runner. Its key only has devnet SOL, which is worth nothing.
+// The worker at ratsdk.fun/gameboy/drip: 0.005 test SOL for a new Game Boy or a rat runner, the same for everyone. Its key only has devnet SOL, which is worth nothing.
 // Solana's devnet doesn't answer Cloudflare, so the page brings the blockhash, this signs one fixed transfer, and the page sends it.
-const GIFT = 20_000_000, SMALL = 3_000_000, LETTERS = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const GIFT = 5_000_000, asking = new Set(), LETTERS = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 function from58(text) {
   if (typeof text !== "string" || text.length > 44 || ![...text].every(c => LETTERS.includes(c))) return null;
   const out = [];
@@ -11,18 +11,25 @@ function from58(text) {
 const answer = (status, body) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 
 export default {
-  async fetch(request, env, context) {
+  async fetch(request, env) {
     if (request.method !== "POST" || request.headers.get("origin") !== "https://ratsdk.fun") return answer(403, { error: "Only from the page." });
-    const { to, blockhash, small } = await request.json().catch(() => ({})), address = from58(to), hash = from58(blockhash);
+    const { to, blockhash } = await request.json().catch(() => ({})), address = from58(to), hash = from58(blockhash);
     if (!address || !hash) return answer(400, { error: "That isn’t an address and a blockhash." });
     const seen = [request.headers.get("cf-connecting-ip") ?? "", to].map(x => new Request(`https://ratsdk.fun/gameboy/drip/${encodeURIComponent(x)}`));
-    for (const s of seen) if (await caches.default.match(s)) return answer(429, { error: "You had some already. Come back in an hour." });
+    // Asked before anything waits, so two questions at once can't both get through here. The note for the hour is written before anything is signed.
+    // It holds for one Cloudflare location. That's enough for SOL that is worth nothing.
+    const names = seen.map(s => s.url), again = () => answer(429, { error: "You had some already. Come back in an hour." });
+    if (names.some(n => asking.has(n))) return again();
+    for (const n of names) asking.add(n);
+    try {
+      for (const s of seen) if (await caches.default.match(s)) return again();
+      for (const s of seen) await caches.default.put(s, new Response("1", { headers: { "cache-control": "max-age=3600" } }));
+    } finally { for (const n of names) asking.delete(n) }
     const [seed, me] = env.KEY.split(" ").map(t => [...atob(t)].map(c => c.charCodeAt(0)));
-    const data = new Uint8Array(12); data[0] = 2; new DataView(data.buffer).setUint32(4, small === true ? SMALL : GIFT, true);
+    const data = new Uint8Array(12); data[0] = 2; new DataView(data.buffer).setUint32(4, GIFT, true);
     const message = Uint8Array.from([1, 0, 1, 3, ...me, ...address, ...new Array(32).fill(0), ...hash, 1, 2, 2, 0, 1, 12, ...data]);
     const key = await crypto.subtle.importKey("pkcs8", Uint8Array.from([48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32, ...seed]), "Ed25519", false, ["sign"]);
     const sig = new Uint8Array(await crypto.subtle.sign("Ed25519", key, message));
-    for (const s of seen) context.waitUntil(caches.default.put(s, new Response("1", { headers: { "cache-control": "max-age=3600" } })));
     return answer(200, { transaction: btoa(String.fromCharCode(1, ...sig, ...message)) });
   },
 };

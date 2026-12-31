@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AccountRole, appendTransactionMessageInstructions, createTransactionMessage, generateKeyPairSigner, getAddressEncoder, getProgramDerivedAddress, getTransactionEncoder, lamports, pipe, setTransactionMessageFeePayerSigner, signTransactionMessageWithSigners } from "@solana/kit";
 import { FailedTransactionMetadata, LiteSVM } from "litesvm";
-import { games } from "../site/run/chain.js";
+import { games, from58, only } from "../site/run/chain.js";
 import { readFileSync } from "node:fs";
 import { Run, replay, robot, seedOf, tapeOf } from "./model.mjs";
 
@@ -54,8 +54,9 @@ const climb = (list, who, score) => {
 };
 function counted(who, day, score) {
   const w = hex(bytes(who.address));
-  if (day > lists.day) Object.assign(lists, { day, today: [] });
-  if (day === lists.day) lists.today = climb(lists.today, w, score);
+  const now = Number(svm.getClock().unixTimestamp / 86_400n);
+  if (day === now && day > lists.day) Object.assign(lists, { day, today: [] });
+  if (day === now && day === lists.day) lists.today = climb(lists.today, w, score);
   lists.ever = climb(lists.ever, w, score); assert.deepEqual(board(), lists);
 }
 const WHY = { crate: 21, trap: 22, tape: 20 };
@@ -123,6 +124,18 @@ test("the board: one place each, the best first, and a new day starts empty", as
   const w = many[0], was = board().today; await send(w, robot(seed(w, DAY + 1), 200, 0, random).tape, { day: DAY + 1 });   // yesterday's game leaves today's list alone
   assert.deepEqual(board().today, was);
 });
+test("at midnight the day's list is final", async () => {
+  const [ed, flo] = await Promise.all([1, 2].map(() => generateKeyPairSigner())); for (const w of [ed, flo]) svm.airdrop(w.address, lamports(1_000_000_000n));
+  clock(DAY + 5, 86_000); assert.ok((await send(ed, robot(seed(ed, DAY + 5), 60, 0, random).tape, { day: DAY + 5 })).used);
+  const last = board().today; assert.equal(last.length, 1);
+  clock(DAY + 6, 5);   // nobody has played on the new day yet, and a better game of the old one arrives
+  const late = robot(seed(flo, DAY + 5), 900, 0, random); assert.ok((await send(flo, late.tape, { day: DAY + 5 })).used);
+  assert.equal(board().day, DAY + 5); assert.deepEqual(board().today, last); assert.equal((await read(flo)).best, late.score); assert.ok(board().ever.some(([w]) => w === hex(bytes(flo.address))));
+  assert.ok((await send(ed, robot(seed(ed, DAY + 6), 9, 0, random).tape, { day: DAY + 6 })).used);
+  assert.equal(board().day, DAY + 6); assert.equal(board().today.length, 1);
+  const raw = Buffer.from(svm.getAccount(boardAt).data); assert.ok(raw.subarray(9 + 32, 9 + 320).every((b) => b === 0), "yesterday's names are gone");
+  clock(DAY, 9);
+});
 test("random games and broken ones get the model's answer", async () => {
   let games = 0, refused = {}, most = 0;
   for (let i = 0; i < 700; i++) {
@@ -144,7 +157,26 @@ test("the longest run fits", async () => {
   console.log(`# ${g.steps} rows, ${g.score} points: ${r.used} CU, ${r.size} bytes`);
   assert.ok(r.used, JSON.stringify(r)); assert.ok(r.size <= 1232);
 });
+test("a run can't be longer than that", async () => {
+  // On an empty stretch any step is fine, so the robot can go on: 3,601 rows and more are refused, however good they are.
+  let who, g; do { who = await generateKeyPairSigner(); g = robot(seed(who), 3604, 0, random); } while (g.steps < 3604);
+  svm.airdrop(who.address, lamports(1_000_000_000n));
+  for (const less of [0, 3]) { const tape = g.tape.slice(); tape[0] = less; assert.equal(replay(seed(who), tape), "tape"); const r = await send(who, tape); assert.ok(r.size > 1232 || r.code === 20, JSON.stringify(r)); }
+});
 test("the robot always finds a way through", () => { for (let i = 1; i < 120; i++) assert.equal(robot(i * 541 & 0xffff || 1, 900, 0).steps, 900, `seed ${i}`); });
+test("a wallet can give back the run, a fee and its guard, and nothing else", async () => {
+  const me = Uint8Array.from({ length: 32 }, (_, i) => i + 1), prog = me.map((b) => b + 50), run = Uint8Array.from([0, 82, 81, 0, ...new Uint8Array(200)]), thief = me.map((b) => b + 90);
+  const GUARD = from58("L2TExMFKdjpN9kozasaurPirfHy9P8sbXoAN1qA3S95"), COST = from58("ComputeBudget111111111111111111111111111111"), system = new Uint8Array(32), size = (n) => n < 128 ? [n] : [n & 127 | 128, n >> 7];
+  const make = (list, { signers = 1, payer = me, v0 = false, tables = 0 } = {}) => {
+    const keys = [payer, me.map((b) => b + 9), prog.map((b) => b + 9), system, COST, prog, GUARD, thief], at = (k) => keys.findIndex((x) => Buffer.compare(x, k) === 0);
+    return Uint8Array.from([signers, ...new Uint8Array(64 * signers), ...v0 ? [128] : [], signers, 0, 5, keys.length, ...keys.flatMap((k) => [...k]), ...new Uint8Array(32), list.length, ...list.flatMap(([who, accounts, data]) => [at(who), accounts.length, ...accounts, ...size(data.length), ...data]), ...v0 ? [tables] : []]);
+  };
+  const play = [prog, [0, 1, 2, 3], run], limit = [COST, [], [2, 0xc0, 0x5c, 0x15, 0]], fee = (n) => [COST, [], [3, ...new Uint8Array(new BigUint64Array([n]).buffer)]], ok = (w) => only(w, prog, me, run);
+  for (const w of [make([play]), make([limit, play]), make([limit, fee(3_500_000n), play]), make([limit, [GUARD, [0], [1, 2]], play, [GUARD, [0], [3]]]), make([limit, play], { v0: true })]) assert.ok(ok(w));
+  const pay = [system, [0, 7], [2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]], other = run.slice(); other[50] ^= 1;
+  const bad = { "a payment": make([limit, play, pay]), "a payment first": make([pay, limit, play]), "no run": make([limit]), "two runs": make([play, play]), "another run": make([[prog, [0, 1, 2, 3], other]]), "a shorter run": make([[prog, [0, 1, 2, 3], run.slice(0, -1)]]), "another player": make([[prog, [7, 1, 2, 3], run]]), "another payer": make([play], { payer: thief }), "two signers": make([play], { signers: 2 }), "a big fee": make([limit, fee(90_000_000_000n), play]), "a big fee without a limit": make([fee(4_000_000_000n), play]), "a table": make([play], { v0: true, tables: 1 }), "more at the end": Uint8Array.from([...make([play]), 0]) };
+  for (const [name, w] of Object.entries(bad)) assert.equal(ok(w), false, name);
+});
 test("the page has the same rules, and finds the run in a transaction", async () => {
   assert.equal(readFileSync("../site/run/model.js", "utf8"), readFileSync("model.mjs", "utf8"));
   clock(DAY, 9);

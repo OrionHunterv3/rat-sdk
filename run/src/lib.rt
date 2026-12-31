@@ -53,7 +53,7 @@ fn play(input: Input<4>) -> Result<(), u64> {
     let day = args.u16()?;
     let tape = args.rest();
     if !player.is_signer() { return Err(refuse(NOT_SIGNED)); }
-    // A game may start before midnight and arrive after it.
+    // A game may start before midnight and arrive after it. It still counts for the player and for the best of all time.
     let now = (sysvar::clock().time / 86_400) as u64;
     if day as u64 != now && day as u64 + 1 != now { return Err(refuse(WRONG_DAY)); }
     let who = *player.key();
@@ -89,11 +89,15 @@ fn play(input: Input<4>) -> Result<(), u64> {
     r.games.set(r.games.get() + 1);
 
     let b = board.load_mut::<Board>(input.program)?;
-    if day as u64 > b.day.get() {
-        b.day.set(day as u64);
-        b.today_scores = [U64::new(0); PLACES];
+    // The day's list is only for games of that day that arrive on it, so at midnight it's final.
+    if day as u64 == now && now >= b.day.get() {
+        if now > b.day.get() {
+            b.day.set(now);
+            b.today = [[0; 32]; PLACES];
+            b.today_scores = [U64::new(0); PLACES];
+        }
+        climb(&mut b.today, &mut b.today_scores, &who, score);
     }
-    if day as u64 == b.day.get() { climb(&mut b.today, &mut b.today_scores, &who, score); }
     climb(&mut b.ever, &mut b.ever_scores, &who, score);
     Ok(())
 }

@@ -1,7 +1,7 @@
 import { stage, levelOf, LANE } from "./draw.js";
 import { Track, Run, seedOf, replay, tapeOf, movesOf, robot, CHEESE, CRATE, LEVEL, MOST } from "./model.js";
 import { wallets, connect, sign } from "./wallet.js";
-import { to58, from58, to64, from64, same, own, games, lists, record } from "./chain.js";
+import { to58, from58, to64, from64, same, own, games, only, lists, record } from "./chain.js";
 
 if (top !== self) { document.body.textContent = "Open this page by itself."; throw new Error("framed") }
 
@@ -219,8 +219,8 @@ $("put").onclick = async () => {
     if (way === "wallet") {
       tell("Say yes in your wallet…");
       ({ bytes, signature: sent } = await sign(theirs, Uint8Array.from([1, ...new Uint8Array(64), ...m])));
-      // A wallet may add a fee or its own check. The run in it still has to be this one.
-      if (bytes && !games(bytes, program(on)).some(g => same(g.player, me) && g.day === run.day && to64(g.tape) === run.tape)) throw "Your wallet gave back something else, so I didn’t send it.";
+      // A wallet may set a fee or add its own check, and nothing else.
+      if (bytes && !only(bytes, program(on), me, Uint8Array.from([0, run.day & 255, run.day >> 8, ...from64(run.tape)]))) throw "Your wallet gave back something else, so I didn’t send it.";
       ({ value } = await rpc(on, "getLatestBlockhash", { commitment: "confirmed" }));   // so that it waits long enough, whichever blockhash is in there
     } else {
       const secret = await crypto.subtle.importKey("pkcs8", Uint8Array.from([48, 46, 2, 1, 0, 48, 5, 6, 3, 43, 101, 112, 4, 34, 4, 32, ...seed]), "Ed25519", false, ["sign"]);
@@ -261,11 +261,20 @@ async function landed(on, id, whole, last) {
 // ---- watching a run from the chain ----
 const found = new Map(); let search = 0;
 /** The tape of a run with this score. It looks through the player's transactions, since the board only has the score. */
+async function past(on, address) {
+  const all = [];
+  for (let page = 0, before; page < 10; page++) {
+    const some = await rpc(on, "getSignaturesForAddress", address, { limit: 1000, commitment: "confirmed", ...before && { before } });
+    all.push(...some); if (some.length < 1000) break; before = some.at(-1).signature;
+  }
+  return all;
+}
 async function find(on, player, score, when) {
   const name = [on, to58(player), score, when].join();
   if (found.has(name)) return found.get(name);
-  const all = await rpc(on, "getSignaturesForAddress", to58(await own(program(on), text("run"), player)), { limit: 200, commitment: "confirmed" });
-  for (const { signature } of all.filter(s => !s.err).slice(0, 60)) {
+  // Anyone can send SOL to a player's record, but only a run is in the program's own history too.
+  const [theirs, all] = await Promise.all([past(on, to58(await own(program(on), text("run"), player))), past(on, to58(program(on)))]), runs = new Set(all.map(s => s.signature));
+  for (const { signature } of theirs.filter(s => !s.err && runs.has(s.signature))) {
     const t = await rpc(on, "getTransaction", signature, { encoding: "base64", maxSupportedTransactionVersion: 0, commitment: "confirmed" });
     if (!t || t.meta?.err) continue;
     for (const g of games(from64(t.transaction[0]), program(on))) if (same(g.player, player) && (when === null || g.day === when) && replay(seedOf(player, g.day), g.tape) === score) { found.set(name, g); return g }
@@ -339,7 +348,7 @@ async function drip() {
   const who = me; $("drop").disabled = true; say("Getting you free test SOL…");
   try {
     const { value } = await rpc("devnet", "getLatestBlockhash", { commitment: "confirmed" });
-    const r = await fetch("/gameboy/drip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: to58(who), blockhash: value.blockhash, small: true }) });
+    const r = await fetch("/gameboy/drip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: to58(who), blockhash: value.blockhash }) });
     const id = r.ok ? await rpc("devnet", "sendTransaction", (await r.json()).transaction, { encoding: "base64", preflightCommitment: "confirmed" }) : await rpc("devnet", "requestAirdrop", to58(who), 1e9);
     const end = await landed("devnet", id);
     if (who === me) { await quietly(look); say(end === "in" ? "You have free test SOL." : "The faucet is slow. It may still come.") }
@@ -444,7 +453,7 @@ async function open(go) {
   music(false); menu(); ready = null; named(); if (go) go();
   try { await look() } catch { if (at === search || !board) $("none").textContent = "I can’t reach Solana right now." }
   // A run from before that never got sent
-  try { const k = JSON.parse(localStorage.getItem("run-kept")); if (mode === "menu" && me && k && k.player === to58(me) && k.day >= today() - 1 && replay(seedOf(me, k.day), from64(k.tape)) === k.score && k.score > (board?.mine?.best ?? 0)) { ready = k; mode = "over"; best = Math.max(best, k.score); $("got").textContent = many(k.score); $("gap").textContent = "Your last run isn’t on Solana yet."; $("gap").classList.remove("new"); offer(k.score); panes("over") } } catch {}
+  try { const k = JSON.parse(localStorage.getItem("run-kept")); if (mode === "menu" && me && k && k.player === to58(me) && k.day >= today() - 1 && replay(seedOf(me, k.day), from64(k.tape)) === k.score && (k.score > (board?.mine?.best ?? 0) || k.day === today() && k.score > (board?.mine?.day === k.day ? board.mine.today : 0))) { ready = k; mode = "over"; best = Math.max(best, k.score); $("got").textContent = many(k.score); $("gap").textContent = "Your last run isn’t on Solana yet."; $("gap").classList.remove("new"); offer(k.score); panes("over") } } catch {}
 }
 /** ratsdk.fun/run/#ADDRESS plays that player's best run. */
 async function shared() {

@@ -9,9 +9,11 @@ The page doesn't send a score. It sends every move you made, two bits each, and 
 - [`model.mjs`](model.mjs) has the same rules for the page.
 - [`test.mjs`](test.mjs) plays hundreds of games, honest and tampered with, and checks that the program and the page always agree.
 
-Every player gets their own track each day, so copying somebody else's moves doesn't work. A bot can still play: the program checks that a run is real, not who made it.
+Every player gets their own track each day, so copying somebody else's moves doesn't work. A bot can still play: the program checks that a run is real, not who made it. There are 65,535 tracks, some a little better than others, so somebody with many wallets can look for a good one.
 
-The longest run, 3,600 rows, takes about 250,000 compute units and fits in one transaction.
+A day ends at 00:00 UTC, and its list is final then. A run that arrives later still counts for the player and for the best of all time.
+
+A run can have 3,600 rows at most. That takes about 250,000 compute units and fits in one transaction.
 
 ```sh
 cargo build-sbf --arch v3 --tools-version v1.59

@@ -39,7 +39,7 @@ export function tapeOf(moves) {
 export function movesOf(tape) { const all = []; for (const b of tape.slice(1)) for (let k = 0; k < 8; k += 2) all.push(b >> k & 3); return all.slice(0, all.length - tape[0]); }
 /** The score of a tape, or why it isn't a run. */
 export function replay(seed, tape) {
-  if (tape.length < 2 || tape[0] > 3) return "tape";
+  if (tape.length < 2 || tape[0] > 3 || (tape.length - 1) * 4 - tape[0] > MOST) return "tape";
   const run = new Run(seed);
   for (const m of movesOf(tape)) { const why = run.step(m); if (why) return why; }
   return run.score;
