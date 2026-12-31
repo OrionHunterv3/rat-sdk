@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Make a proven safe for SOL</title>
+<meta name="description" content="Pick a daily limit, a second signer, a time lock or an heir, and one command makes a whole Solana program for it. Each rule is proven for every possible input.">
+<meta property="og:title" content="Pick your rules. Get a proven safe.">
+<meta property="og:description" content="A daily limit, a second signer, a time lock, an heir. One command makes the whole Solana program.">
+<meta property="og:url" content="https://ratsdk.fun/parts/">
+<meta property="og:image" content="https://ratsdk.fun/parts/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#0b0d11">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
+{{STYLE}}
+<style>
+nav, main { max-width: 1080px }
+main { padding-top: 72px }
+h1 { max-width: 760px; margin: 0; color: var(--strong); font-size: clamp(34px, 5.6vw, 60px); line-height: 1.06; letter-spacing: -.035em; font-weight: 600; text-wrap: balance }
+h1 em { color: var(--red); font-style: normal }
+.lead { max-width: 600px; margin: 20px 0 0; font-size: 19px }
+.guide { display: grid; grid-template-columns: 200px minmax(0, 700px); gap: 60px; margin-top: 56px }
+#toc { position: sticky; top: 28px; align-self: start; display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 14px }
+#toc a { display: block; padding: 5px 0; border: 0; color: var(--soft); text-decoration: none }
+#toc a:hover, #toc .on { color: var(--strong) }
+#toc .on { font-weight: 600 }
+section { scroll-margin-top: 24px }
+section + section { margin-top: 64px }
+section h2 { margin: 0 0 14px; color: var(--strong); font-size: 30px; line-height: 1.15; letter-spacing: -.03em; font-weight: 600 }
+section h3 { margin: 32px 0 8px; color: var(--strong); font-size: 19px; letter-spacing: -.015em; font-weight: 600 }
+#toc li { margin: 0 }
+section pre { margin: 18px 0 }
+.file code { white-space: pre-wrap; overflow-wrap: anywhere }
+.file { position: relative; margin: 18px 0 }
+.file pre { margin: 0; padding-top: 42px; font-size: 13px }
+.file > span { position: absolute; left: 20px; top: 12px; color: var(--soft); font-size: 13px }
+.file button { position: absolute; right: 10px; top: 8px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--back); color: var(--soft); font-size: 13px }
+.file button:hover { color: var(--strong) }
+.c { color: var(--soft) } .k { color: var(--red) } .p { color: var(--up) }
+.agent { max-width: 700px; margin-top: 40px }
+.agent strong { color: var(--strong); font-size: 19px }
+.agent p { margin: 4px 0 0 }
+.agent .file { margin: 14px 0 }
+dl { margin: 20px 0 } dt { margin-top: 14px; color: var(--strong); font-weight: 600 } dd { margin: 2px 0 0 }
+section table td { padding: 11px 0; text-align: left; vertical-align: top; white-space: normal }
+section table td:first-child { width: 1%; padding-right: 28px; color: var(--strong); white-space: nowrap }
+@media (max-width: 860px) { .guide { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 40px } #toc { position: static; grid-template-columns: 1fr 1fr; gap: 0 16px; margin-bottom: 48px } .file pre { font-size: 12px } section h2 { font-size: 26px } }
+.command { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 700px; margin-top: 32px; padding: 14px 14px 14px 20px; border: 1px solid var(--line); border-radius: 12px; font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--strong) }
+.command code { overflow-wrap: anywhere }
+.command button { flex: none }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px }
+.picks button { padding: 7px 14px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--soft); font: inherit; font-size: 15px; cursor: pointer }
+.picks button[aria-pressed=true] { border-color: var(--red); color: var(--strong) }
+.parts { max-width: 700px; margin-top: 72px }
+.parts ul { margin: 14px 0 }
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="../learn/">learn</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<h1>Pick your rules. <em>Get a proven safe.</em></h1>
+<p class="lead">One command makes a whole Solana program that holds SOL and follows the rules you pick, with its tests. Rattle has proven each promise below for every possible input.</p>
+<div class="command"><code id="command">npx rat-sdk new my-safe --with limit</code><button type="button" class="pick js-only" id="copy">Copy</button></div>
+<div class="picks js-only" role="group" aria-label="Which rules to add"><button type="button" data-part="limit" aria-pressed="true">limit</button><button type="button" data-part="friends" aria-pressed="false">friends</button><button type="button" data-part="lock" aria-pressed="false">lock</button><button type="button" data-part="heir" aria-pressed="false">heir</button></div>
+<p class="note">Already have a rat-sdk project? <code>npx rat-sdk add limit</code> puts the rule in it. New to this? <a href="../learn/">Start with the guide</a>.</p>
+<div class="parts">
+<section id="limit"><h2>A limit for each day</h2><p>If someone gets your key, they get one day’s worth at a time, not everything.</p><ul><li>The total for a day never goes over the limit.</li><li>Everything that leaves is counted.</li><li>If it says no, the limit really is reached.</li></ul><!--part limit--></section>
+<section id="friends"><h2>Two of three sign</h2><p>You, a friend and a backup. No single key can empty it, and losing one doesn’t lock you out.</p><ul><li>One signature is never enough.</li><li>Any two of the three always are.</li></ul><!--part friends--></section>
+<section id="lock"><h2>Shut until a day</h2><p>For a vesting date, a savings jar, or a launch.</p><ul><li>Nothing leaves before the day.</li><li>From that day on, it’s never stuck shut.</li></ul><!--part lock--></section>
+<section id="heir"><h2>Someone inherits it</h2><p>If you go quiet for as long as you chose, one person can take it.</p><ul><li>Only the heir you picked.</li><li>Never before the time is up.</li><li>Once it’s up, they can’t be refused.</li></ul><!--part heir--></section>
+<section id="safe"><h2>And always</h2><p>What’s left in the safe is exactly what was there, less what you took. Without <code>friends</code>, only the owner’s signature opens it. Those two are proven as well.</p></section>
+<section id="limits"><h2>What’s left to you</h2><p>The proof covers the rule. The rest of the program has to give it the right facts, like the real time and the address that it stored. That part is tested, not proven: we build and test all 15 safes that this can make. It’s experimental and nobody outside has audited it, so try it on devnet first.</p></section>
+</div>
+</main>
+<script src="../theme.js"></script>
+<script>
+const picks = [...document.querySelectorAll("[data-part]")], command = document.getElementById("command"), copy = document.getElementById("copy");
+for (const pick of picks) pick.onclick = () => {
+  const on = picks.filter((p) => p.getAttribute("aria-pressed") === "true");
+  if (on.length === 1 && on[0] === pick) return;
+  pick.setAttribute("aria-pressed", pick.getAttribute("aria-pressed") !== "true");
+  command.textContent = "npx rat-sdk new my-safe --with " + picks.filter((p) => p.getAttribute("aria-pressed") === "true").map((p) => p.dataset.part).join(",");
+};
+copy.onclick = async () => {
+  await navigator.clipboard.writeText(command.textContent);
+  copy.textContent = "Copied";
+  setTimeout(() => (copy.textContent = "Copy"), 1500);
+};
+</script>
+</body>
+</html>

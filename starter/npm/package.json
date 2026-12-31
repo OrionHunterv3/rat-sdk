@@ -13,6 +13,7 @@
     "deploy.js",
     "new.js",
     "parts",
+    "safe",
     "template",
     "twin.cjs",
     "twin.js"

@@ -163,6 +163,14 @@ for file in ("build.rs", "solana.rs"):
     shutil.copy(start / file, out / "port" / f"{file}.txt")
 
 # The guide. Its code comes from the files that CI tests and proves.
+def paint(line):
+    if line.lstrip().startswith("//"):
+        return f'<span class="c">{html.escape(line)}</span>'
+    line = html.escape(line, quote=False)
+    if line.lstrip().startswith("ensures "):
+        return f'<span class="p">{line}</span>'
+    return re.sub(r"\b(fn|let|mut|pub|struct|use|mod|const|if|return|await|async)\b", r'<span class="k">\1</span>', line)
+
 def code(match):
     name, want = match.group(1), html.unescape(match.group(2))
     where, file = name.split("/")
@@ -177,13 +185,6 @@ def code(match):
         last = next(i for i in range(first, len(lines)) if lines[i] in ("}", "});"))
         while lines[first - 1].startswith("//"):
             first -= 1
-    def paint(line):
-        if line.lstrip().startswith("//"):
-            return f'<span class="c">{html.escape(line)}</span>'
-        line = html.escape(line, quote=False)
-        if line.lstrip().startswith("ensures "):
-            return f'<span class="p">{line}</span>'
-        return re.sub(r"\b(fn|let|mut|pub|struct|use|mod|const|if|return|await|async)\b", r'<span class="k">\1</span>', line)
     shown = "\n".join(map(paint, lines[first : last + 1]))
     return f'<div class="file"><span>{file if file == "test.js" else "src/" + file}</span><pre><code>{shown}</code></pre></div>'
 (out / "learn").mkdir()
@@ -217,6 +218,17 @@ assert "{{" not in agent
 (out / "llms.txt").write_text("# rat-sdk\n\n> A small library for writing Solana programs in Rattle, a language that can prove code. Experimental and unaudited.\n\n- [Write a program](https://ratsdk.fun/learn/agent.md): the rules, every function, and a whole program with its tests\n- [Source](https://github.com/fwmu/rat-sdk)\n")
 
 (out / "404.html").write_text((here / "404.html").read_text().replace("{{STYLE}}", style))
+
+# The rules that `npx rat-sdk add` puts in a program.
+def part(match):
+    rule = re.sub(r"(?m)^//!.*\n", "", (here.parent / "starter/parts" / f"{match.group(1)}.rt").read_text()).strip()
+    shown = "\n".join(map(paint, rule.split("\n")))
+    return f'<div class="file"><span>npx rat-sdk add {match.group(1)}</span><pre><code>{shown}</code></pre></div>'
+(out / "parts").mkdir()
+parts, n = re.subn(r"<!--part (\w+)-->", part, (here / "parts.html").read_text())
+assert n == len(list((here.parent / "starter/parts").glob("*.rt")))
+(out / "parts" / "index.html").write_text(parts.replace("{{STYLE}}", style))
+shutil.copy(here / "parts-card.png", out / "parts" / "card.png")
 
 # How hopSOL was moved, and the command that checked it.
 (out / "twin").mkdir()

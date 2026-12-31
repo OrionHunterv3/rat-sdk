@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { parts } from "./npm/add.js";
+import { parts, pick } from "./npm/add.js";
 
 const cli = fileURLToPath(new URL("npm/new.js", import.meta.url));
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -26,6 +26,16 @@ test("the safe uses every part just as add says", () => {
   assert.equal(parts().length, 4);
   for (const { name, remember, ask } of parts())
     for (const line of [remember, ...ask]) assert.ok(safe.includes(line), `${name}: ${line}`);
+});
+
+test("a safe has what its rules need, and nothing else", () => {
+  const text = read("safe/src/lib.rt");
+  const friends = pick(text, ["friends"]), limit = pick(text, ["limit"]);
+  for (const made of [friends, limit]) assert.doesNotMatch(made, /\/\/[{}]|ACCOUNTS|COUNT|DATA/);
+  assert.match(friends, /two_of_three/);
+  assert.doesNotMatch(friends, /owner_signed|sysvar|after_spend/);
+  assert.match(limit, /owner_signed[^]*after_spend/);
+  assert.doesNotMatch(limit, /two_of_three|may_inherit|is_open/);
 });
 
 test("adds to your rules, and changes none of them", () => {

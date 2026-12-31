@@ -8,7 +8,7 @@ import {
 import { FailedTransactionMetadata, LiteSVM } from "litesvm";
 
 const SYSTEM = { address: "11111111111111111111111111111111", role: AccountRole.READONLY };
-const [TOO_MUCH, OVER_LIMIT, NEEDS_TWO, STILL_SHUT, NOT_HEIR, STILL_HERE] = [10, 20, 21, 22, 23, 24];
+const [TOO_MUCH, NOT_OWNER, OVER_LIMIT, NEEDS_TWO, STILL_SHUT, NOT_HEIR, STILL_HERE] = [10, 11, 20, 21, 22, 23, 24];
 const OPENS = 2_000_000_000n, DAY = 86_400n, MOST = 1_000n, QUIET = 30n * DAY;
 
 const svm = new LiteSVM();
@@ -39,21 +39,74 @@ function setTime(time) {
   clock.unixTimestamp = time;
   svm.setClock(clock);
 }
+// What `open` gets, after the first three accounts.
+const EXTRA = [
+  //{ friends
+  plain(b), plain(c),
+  //}
+  //{ heir
+  plain(heir),
+  //}
+];
+const NUMBERS = [
+  //{ lock
+  OPENS,
+  //}
+  //{ limit
+  MOST,
+  //}
+  //{ heir
+  QUIET,
+  //}
+];
+//{ !friends
+const SIGNERS = [signs(a)];
+//}
+//{ friends
+const SIGNERS = [signs(a), signs(b), plain(c)];
+//}
+
 /** A new safe with 10,000 lamports in it. */
 async function newSafe() {
   const safe = await generateKeyPairSigner();
   setTime(OPENS - DAY);
-  assert.equal(await call(0, [signs(a), signs(safe), plain(b), plain(c), plain(heir), SYSTEM], OPENS, MOST, QUIET), "ok");
+  const open = (who) => call(0, [signs(who), signs(safe), SYSTEM, ...EXTRA], ...NUMBERS);
+  assert.equal(await open(a), "ok");
   assert.equal(await call(1, [signs(a), plain(safe), SYSTEM], 10_000n), "ok");
   const start = svm.getBalance(safe.address);
   return {
     left: () => 10_000n - (start - svm.getBalance(safe.address)),
-    take: (amount, who = [signs(a), signs(b), plain(c)]) => call(2, [...who, plain(safe), plain(to)], amount),
+    take: (amount, who = SIGNERS) => call(2, [...who, plain(safe), plain(to)], amount),
+    //{ heir
     inherit: (who = signs(heir)) => call(3, [who, plain(safe)]),
-    open: () => call(0, [signs(thief), signs(safe), plain(b), plain(c), plain(heir), SYSTEM], OPENS, MOST, QUIET),
+    //}
+    open: () => open(thief),
   };
 }
 
+test("takes out what's there, and no more", async () => {
+  const { take, left } = await newSafe();
+  setTime(OPENS);
+  assert.equal(await take(400n), "ok");
+  assert.equal(left(), 9_600n);
+  //{ !limit
+  assert.equal(await take(9_601n), TOO_MUCH);
+  assert.equal(await take(9_600n), "ok");
+  assert.equal(left(), 0n);
+  //}
+});
+
+//{ !friends
+test("only the owner", async () => {
+  const { take, left } = await newSafe();
+  setTime(OPENS);
+  assert.equal(await take(1n, [signs(thief)]), NOT_OWNER);
+  assert.equal(await take(1n, [plain(a)]), NOT_OWNER);
+  assert.equal(left(), 10_000n);
+});
+
+//}
+//{ lock
 test("lock: nothing leaves before it opens", async () => {
   const { take, left } = await newSafe();
   setTime(OPENS - 1n);
@@ -63,6 +116,8 @@ test("lock: nothing leaves before it opens", async () => {
   assert.equal(left(), 9_999n);
 });
 
+//}
+//{ friends
 test("friends: any two of the three, and never one", async () => {
   const { take, left } = await newSafe();
   setTime(OPENS);
@@ -75,6 +130,8 @@ test("friends: any two of the three, and never one", async () => {
   assert.equal(left(), 9_997n);
 });
 
+//}
+//{ limit
 test("limit: only so much in a day", async () => {
   const { take, left } = await newSafe();
   setTime(OPENS);
@@ -90,6 +147,8 @@ test("limit: only so much in a day", async () => {
   assert.equal(left(), 8_000n);
 });
 
+//}
+//{ heir
 test("heir: only the heir, and only after a long silence", async () => {
   const { take, inherit, left } = await newSafe();
   setTime(OPENS);
@@ -104,6 +163,7 @@ test("heir: only the heir, and only after a long silence", async () => {
   assert.equal(await take(1n), TOO_MUCH, "it's empty");
 });
 
+//}
 test("nobody can set a safe up again", async () => {
   const { open } = await newSafe();
   assert.equal(await open(), 0, "already in use");

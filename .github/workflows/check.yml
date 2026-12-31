@@ -157,13 +157,12 @@ jobs:
           node starter/npm/new.js new jar --blank && cp -r learn/jar/. jar/ && sed -i 's/my_program/jar/' jar/test.js
           printf '[patch.crates-io]\nrat-sdk = { path = "../sdk" }\nrat-build = { path = "../rat-build" }\n' >> jar/Cargo.toml
           cd jar && npm install --no-audit --no-fund && npm test
-      - name: The parts of `npx rat-sdk add` work
+      - name: Every safe that `npx rat-sdk new --with` makes works
         run: |
           node --test starter/add.test.js
-          node starter/npm/new.js new safe --blank && (cd safe && node ../starter/npm/new.js add limit friends lock heir)
-          cp -r starter/safe/. safe/ && sed -i 's/my_program/safe/' safe/test.js
-          printf '[patch.crates-io]\nrat-sdk = { path = "../sdk" }\nrat-build = { path = "../rat-build" }\n' >> safe/Cargo.toml
-          cd safe && npm install --no-audit --no-fund && npm test
+          SDK=1 starter/safes.sh 1 2 & one=$!
+          SDK=1 starter/safes.sh 2 2
+          wait $one
       - name: Keep the programs, for the website
         run: |
           mkdir bench/programs
@@ -297,8 +296,7 @@ jobs:
           copy starter starter/template/src
           copy starter_blank starter/blank/src
           copy learn_jar learn/jar/src
-          copy starter_safe starter/safe/src
-          for part in starter/parts/*.rt; do grep -v '^//!' $part; done > proofs/programs/starter_safe/src/rules.rt
+          starter/copy.sh && node starter/npm/new.js new my-safe --with limit,friends,lock,heir && copy starter_safe my-safe/src
           cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...
       - name: Prove the rules
         run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve //swap //staking //extensions //escrow //piggy

@@ -12,7 +12,8 @@ For programs that use many accounts, such as ones that swap through Jupiter. [ho
 
 ## The npm package 0.6.0, not released yet
 
-- `npx rat-sdk add` puts a proven rule in your program, and shows how to call it: a limit for each day, two of three signers, a day before which nothing leaves, or an heir. The safe in `starter/safe` uses all four.
+- `npx rat-sdk new my-safe --with limit,heir` makes a whole safe for SOL with the rules you pick: the program, its tests and its proofs. There are 15 of them, and CI builds and tests every one.
+- `npx rat-sdk add` puts a proven rule in your program, and shows how to call it: a limit for each day, two of three signers, a day before which nothing leaves, or an heir.
 
 ## The npm package 0.5.0
 

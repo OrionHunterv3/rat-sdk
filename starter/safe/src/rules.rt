@@ -1,0 +1,32 @@
+//! The rules that guard the SOL. Rattle proves each `ensures` below, for every possible input.
+//! The lines with `#[total]` and `ensures` are for Rattle. The rest is what runs on Solana.
+
+pub const TOO_MUCH: u64 = 10;
+//{ !friends
+pub const NOT_OWNER: u64 = 11;
+//}
+
+/// What the safe still holds after `amount` leaves it, or why it can't.
+#[inline(always)]
+#[total]
+pub fn after_take(amount: u64, balance: u64) -> Result<u64, u64>
+    ensures exact { (left : _) → result ≡ Ok left → left + amount ≡ balance }
+    ensures never_stuck { (code : _) → result ≡ Err code → balance < amount }
+{
+    if amount > balance { return Err(TOO_MUCH); }
+    Ok(balance - amount)
+}
+//{ !friends
+
+/// Whether the owner signed. 0 is yes, and anything else is the error.
+#[inline(always)]
+#[total]
+pub fn owner_signed(signed: bool, is_owner: bool) -> u64
+    ensures only_the_owner { result ≡ 0 → (signed ≡ true) × (is_owner ≡ true) }
+    ensures never_stuck { signed ≡ true → is_owner ≡ true → result ≡ 0 }
+{
+    if !signed { return NOT_OWNER; }
+    if !is_owner { return NOT_OWNER; }
+    0
+}
+//}
