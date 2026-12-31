@@ -1,0 +1,7 @@
+<!doctype html><html data-theme="light"><meta charset="utf-8">
+<!-- The picture for links: 1200 by 630. Open it with ?w=1600&h=900 for a post. -->
+<style>body{margin:0;background:#fff;font-family:system-ui,-apple-system,sans-serif;overflow:hidden}#c{position:relative;width:1200px;height:630px;transform-origin:0 0}
+h1{position:absolute;left:72px;top:150px;margin:0;width:560px;font-size:80px;line-height:1;letter-spacing:-.045em;color:#14161a;font-weight:600}h1 em{font-style:normal;color:#d5330d}p{position:absolute;left:76px;top:440px;margin:0;font-size:28px;color:#5b616b}#s{position:absolute;right:-40px;top:12px;width:700px;height:606px}canvas{width:100%;height:100%;-webkit-mask-image:linear-gradient(#000 84%,transparent)}b{color:#14161a;font-weight:600}</style>
+<div id="c"><div id="s"><canvas id="stage"></canvas></div><h1>How fat is<br><em>your program?</em></h1><p><b>ratsdk.fun/fat</b></p></div>
+<script>window.FILM=2;const q=new URLSearchParams(location.search),k=(+q.get("w")||1200)/1200;document.getElementById("c").style.transform=`scale(${k})`;document.getElementById("c").style.marginTop=((+q.get("h")||630)-630*k)/2+"px"</script>
+<script src="fat/scene.js"></script><script>Object.assign(Scene.state,{fat:.93,want:.93,needle:.93});Scene.draw()</script></html>
