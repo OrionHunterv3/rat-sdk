@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn to write a Solana program in Rattle</title>
+<meta name="description" content="Build a jar for SOL that stays shut until a day you pick. Then prove that nobody can open it early.">
+<meta property="og:title" content="Write a Solana program. Then prove it.">
+<meta property="og:description" content="A guide to Rattle and rat-sdk, from nothing to your first proof.">
+<meta property="og:url" content="https://ratsdk.fun/learn/">
+<meta property="og:image" content="https://ratsdk.fun/learn/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#0b0d11">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
+{{STYLE}}
+<style>
+nav, main { max-width: 1080px }
+main { padding-top: 72px }
+h1 { max-width: 760px; margin: 0; color: var(--strong); font-size: clamp(34px, 5.6vw, 60px); line-height: 1.06; letter-spacing: -.035em; font-weight: 600; text-wrap: balance }
+h1 em { color: var(--red); font-style: normal }
+.lead { max-width: 600px; margin: 20px 0 0; font-size: 19px }
+.guide { display: grid; grid-template-columns: 200px minmax(0, 700px); gap: 60px; margin-top: 56px }
+#toc { position: sticky; top: 28px; align-self: start; display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 14px }
+#toc a { display: block; padding: 5px 0; border: 0; color: var(--soft); text-decoration: none }
+#toc a:hover, #toc .on { color: var(--strong) }
+#toc .on { font-weight: 600 }
+section { scroll-margin-top: 24px }
+section + section { margin-top: 64px }
+section h2 { margin: 0 0 14px; color: var(--strong); font-size: 30px; line-height: 1.15; letter-spacing: -.03em; font-weight: 600 }
+section h3 { margin: 32px 0 8px; color: var(--strong); font-size: 19px; letter-spacing: -.015em; font-weight: 600 }
+#toc li { margin: 0 }
+section pre { margin: 18px 0 }
+.file code { white-space: pre-wrap; overflow-wrap: anywhere }
+.file { position: relative; margin: 18px 0 }
+.file pre { margin: 0; padding-top: 42px; font-size: 13px }
+.file > span { position: absolute; left: 20px; top: 12px; color: var(--soft); font-size: 13px }
+.file button { position: absolute; right: 10px; top: 8px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--back); color: var(--soft); font-size: 13px }
+.file button:hover { color: var(--strong) }
+.c { color: var(--soft) } .k { color: var(--red) } .p { color: var(--up) }
+dl { margin: 20px 0 } dt { margin-top: 14px; color: var(--strong); font-weight: 600 } dd { margin: 2px 0 0 }
+section table td { padding: 11px 0; text-align: left; vertical-align: top; white-space: normal }
+section table td:first-child { width: 1%; padding-right: 28px; color: var(--strong); white-space: nowrap }
+@media (max-width: 860px) { .guide { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 40px } #toc { position: static; grid-template-columns: 1fr 1fr; gap: 0 16px; margin-bottom: 48px } .file pre { font-size: 12px } section h2 { font-size: 26px } }
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="../race/">race</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<h1>Write a Solana program. <em>Then prove it.</em></h1>
+<p class="lead">You’ll build a jar for SOL that stays shut until a day you pick, and prove that nobody can open it early. It helps if you’ve written some code before. You don’t need to know Solana, Rust or Rattle.</p>
+<div class="guide"><ul id="toc"><li><a href="#start">Get it running</a></li><li><a href="#solana">How Solana sees it</a></li><li><a href="#read">Read your first program</a></li><li><a href="#rattle">Just enough Rattle</a></li><li><a href="#save">Remember something</a></li><li><a href="#put">Put SOL in</a></li><li><a href="#rule">Decide who may take it out</a></li><li><a href="#test">Test it like a thief</a></li><li><a href="#prove">Prove it</a></li><li><a href="#limits">What the proof doesn’t cover</a></li><li><a href="#ship">Put it on devnet</a></li><li><a href="#errors">When it says no</a></li><li><a href="#next">Try these next</a></li></ul><div>
+<section id="start">
+<h2>Get it running</h2>
+<p>You need <a href="https://nodejs.org">Node</a> 20.18 or newer, <a href="https://rustup.rs">Rust</a>, and the <a href="https://solana.com/docs/intro/installation">Solana CLI</a>. Then:</p>
+<pre><code>npx rat-sdk new jar --blank
+cd jar
+npm install
+npm test</code></pre>
+<p>That builds a tiny Solana program and runs its tests on your own machine. The first build takes the longest. If you see <code>pass 2</code>, everything works.</p>
+<p>Three files matter:</p>
+<ul><li><code>src/lib.rt</code> is your program.</li><li><code>src/rules.rt</code> has the rules that get proven.</li><li><code>test.js</code> tries things, good and bad.</li></ul>
+</section>
+<section id="solana">
+<h2>How Solana sees it</h2>
+<p>Five words are enough to begin.</p>
+<dl><dt>Account</dt><dd>A box on the chain. It has an address, some SOL, some bytes, and one program that owns it. Only the owner can change its bytes or take SOL out.</dd>
+<dt>Program</dt><dd>Code on the chain. It keeps nothing itself. What it must remember goes into accounts.</dd>
+<dt>Instruction</dt><dd>One call to a program: which accounts it gets, and some bytes that say what to do.</dd>
+<dt>Signer</dt><dd>An account whose holder signed the transaction. This is how you know who is asking.</dd>
+<dt>Lamport</dt><dd>The smallest piece of SOL. There are 1,000,000,000 in one.</dd></dl>
+<p><strong>Whoever calls your program picks the accounts.</strong> They can hand you a fake one, somebody else’s, or the same one twice. Many hacks start there, and much of your work is saying no.</p>
+</section>
+<section id="read">
+<h2>Read your first program</h2>
+<p>Open <code>src/lib.rt</code>. This is all of the part that does something:</p>
+<!--code blank/lib.rt|instructions!-->
+<!--code blank/lib.rt|fn send-->
+<ul><li><code>0 =&gt; send</code>: if the first byte is 0, run <code>send</code>.</li>
+<li><code>Input&lt;3&gt;</code>: exactly three accounts, all different. Anything else is refused before your code runs.</li>
+<li><code>Args</code> reads the rest of the bytes, in order. <code>args.end()</code> refuses anything left over.</li>
+<li><code>Result&lt;(), u64&gt;</code>: it worked, or here’s an error number. If you return an error, Solana undoes everything the transaction did.</li>
+<li><code>?</code> means “if that failed, stop here and return its error”.</li></ul>
+</section>
+<section id="rattle">
+<h2>Just enough Rattle</h2>
+<p>Rattle is a language from Anthropic that can prove things about your code. It also reads Rust’s way of writing, and that’s what a line at the top of the file asks for: <code>#![dialect(Rust)]</code>. If you know Rust, you know this part.</p>
+<table><tbody>
+<tr><td><code>let x = 5;</code></td><td>A name for a value. It can’t change.</td></tr>
+<tr><td><code>let mut x = 5;</code></td><td>One that can.</td></tr>
+<tr><td><code>u64</code></td><td>A whole number from 0 up to about 18 quintillion. Lamports are this.</td></tr>
+<tr><td><code>i64</code></td><td>One that can be below zero. Times are this.</td></tr>
+<tr><td><code>&amp;x</code></td><td>Look at <code>x</code> without taking it.</td></tr>
+<tr><td><code>&amp;mut x</code></td><td>The same, and you may change it.</td></tr>
+<tr><td><code>Ok(x)</code>, <code>Err(e)</code></td><td>It worked, or it didn’t.</td></tr>
+</tbody></table>
+<p>The compiler won’t let two parts of your code change the same thing at once. When it complains about “borrowing”, that’s what it means.</p>
+</section>
+<section id="save">
+<h2>Remember something</h2>
+<p>Now make it yours. We’re building a jar: you put SOL in, and nobody can take it out before a day you pick. Not even you.</p>
+<p>A jar has to remember three things. Replace everything in <code>src/lib.rt</code>, and start with this:</p>
+<!--code jar/lib.rt|#top-->
+<!--code jar/lib.rt|state!-->
+<!--code jar/lib.rt|instructions!-->
+<p>The <code>1</code> marks the account as a jar. If you add another kind later, give it a 2, so that nobody can pass one off as the other. <code>U64</code> and <code>I64</code>, with capitals, are numbers as they’re stored in an account. Read them with <code>.get()</code> and change them with <code>.set()</code>.</p>
+<p>Then the instruction that makes a jar:</p>
+<!--code jar/lib.rt|fn open-->
+<p><code>system::create</code> asks Solana for a new account that your program owns. <code>store</code> fills it in, and refuses if it’s already in use.</p>
+</section>
+<section id="put">
+<h2>Put SOL in</h2>
+<!--code jar/lib.rt|fn put-->
+<p><code>load_mut::&lt;Jar&gt;</code> does two checks for you: that your program owns the account, and that it really is a jar. Skip those in another framework and anyone can hand you a fake.</p>
+<p><code>checked_add</code> gives an error if the number gets too big. Use it for money, always.</p>
+</section>
+<section id="rule">
+<h2>Decide who may take it out</h2>
+<p>This is the instruction that can lose money, so its decision goes in a file of its own. Replace <code>src/rules.rt</code> with this:</p>
+<!--code jar/rules.rt|#all-->
+<p>Skip the lines with <code>ensures</code> for now. The rest is four plain checks. It never touches an account. It gets facts and gives an answer, and that’s what makes it easy to prove.</p>
+<p>Back in <code>src/lib.rt</code>, the instruction collects the facts and does what the rule says:</p>
+<!--code jar/lib.rt|fn take-->
+<p>Your program owns the jar, so it can move SOL out of it by changing the two balances. Solana checks that no SOL appeared or vanished. Its clock can be off by some seconds, so don’t use it to settle a photo finish.</p>
+</section>
+<section id="test">
+<h2>Test it like a thief</h2>
+<p>Replace <code>test.js</code> with <a href="https://github.com/fwmu/rat-sdk/blob/main/learn/jar/test.js">this one</a>, change <code>my_program</code> in it to <code>jar</code>, and run <code>npm test</code>. The part worth reading is this:</p>
+<!--code jar/test.js|test("refuses thieves"-->
+<p>For each thing that should work, try the ways it shouldn’t: the wrong person, no signature, too much, too early, twice. And check <em>which</em> error you got. A test that only looks for “it failed” also passes when it failed for a silly reason.</p>
+<p>That caught us while we wrote this page. Our first test took the number 0 to mean “it worked”, but 0 is also Solana’s error for “already in use”. It looked as if a thief had taken over the jar.</p>
+</section>
+<section id="prove">
+<h2>Prove it</h2>
+<p>Your tests tried a handful of calls. There are more possible calls than you could try in the age of the universe. A proof covers every one of them.</p>
+<p>Each <code>ensures</code> in the rules is a promise: it has a name, and something that must always be true. Read the symbols like this:</p>
+<table><tbody>
+<tr><td><code>result</code></td><td>what the function returns</td></tr>
+<tr><td><code>≡</code></td><td>is equal to</td></tr>
+<tr><td><code>→</code></td><td>if this, then that</td></tr>
+<tr><td><code>×</code></td><td>and</td></tr>
+<tr><td><code>⊎</code></td><td>or</td></tr>
+<tr><td><code>(left : _) →</code></td><td>whatever <code>left</code> is</td></tr>
+<tr><td><code>≤ℤ</code>, <code>&lt;ℤ</code></td><td>≤ and &lt;, for numbers that can be below zero</td></tr>
+</tbody></table>
+<p>So <code>never_early</code> says: if the answer is <code>Ok</code>, whatever is left, then the opening time is now or in the past.</p>
+<p>Rattle’s compiler only runs on x86-64 Linux so far, so GitHub does it for you, for free. Push the folder to a repository of yours and open the Actions tab. The check is called Prove. The first one takes several minutes.</p>
+<h3>Now break it</h3>
+<p>Change <code>if now &lt; opens</code> to <code>if false</code> and push again. The check turns red, and no test had to run to find it.</p>
+<h3>The promise people forget</h3>
+<p>Say you only promised who can take SOL and when. Then a jar that always says no would keep every promise, and your SOL would be stuck forever. That’s what <code>never_stuck</code> is for: if the answer is no, one of four good reasons has to be true. Always promise what must work too.</p>
+</section>
+<section id="limits">
+<h2>What the proof doesn’t cover</h2>
+<p>It proves the rule, not the whole program. If <code>take</code> passed the wrong time to <code>after_take</code>, the proof would still be green. That’s why you need the tests as well, and why the code around a rule should be short and boring.</p>
+<p>It also only proves what you wrote down. Read your promises out loud and ask what a thief would say to them.</p>
+<p>rat-sdk is experimental and unaudited. Learn with it, and don’t put real money in what you build here.</p>
+</section>
+<section id="ship">
+<h2>Put it on devnet</h2>
+<pre><code>npm run deploy</code></pre>
+<p>That puts it on Solana’s test network for about a week. You need no SOL and no wallet: <a href="https://0tx.io/draft">Draft</a> lends it, when it has room.</p>
+<p>To call it from a website, make a TypeScript client:</p>
+<pre><code>npx rat-sdk client src/lib.rt client.ts</code></pre>
+<p>It reads the <code>accounts:</code> and <code>data:</code> lines above each instruction, so keep them right.</p>
+</section>
+<section id="errors">
+<h2>When it says no</h2>
+<p>Numbers below 10 come from rat-sdk. Yours start at 10.</p>
+<table><tbody>
+<tr><td>0</td><td>From Solana: the new account is already in use.</td></tr>
+<tr><td>1</td><td>The wrong number of accounts, or Solana’s “not enough SOL”.</td></tr>
+<tr><td>2</td><td>The same account twice.</td></tr>
+<tr><td>3</td><td>Another program owns the account.</td></tr>
+<tr><td>4</td><td>The account holds something else, or nothing yet.</td></tr>
+<tr><td>5</td><td>The data is too short, too long, or for no instruction here.</td></tr>
+<tr><td>6</td><td>It isn’t a token account that can be used.</td></tr>
+<tr><td>7</td><td>The rent couldn’t be worked out.</td></tr>
+</tbody></table>
+</section>
+<section id="next">
+<h2>Try these next</h2>
+<ol>
+<li><strong>A friend has to agree.</strong> Store a second address, and only open when both have signed.</li>
+<li><strong>A limit for each day.</strong> Store how much left today and when the day began. <a href="https://github.com/fwmu/rat-sdk/blob/main/proofs/piggy/src/lib.rt">Here’s one, proven</a>. You can <a href="../piggy/">play with it</a> too.</li>
+<li><strong>Coins instead of SOL.</strong> Read <a href="https://github.com/fwmu/rat-sdk/blob/main/escrow/src/lib.rt">the escrow</a>, where two people swap coins without trusting each other.</li>
+</ol>
+<p>Already have an Anchor program? <a href="../port/">Paste it here</a> to get a start in rat-sdk.</p>
+<p>Stuck, or found a mistake on this page? <a href="https://github.com/fwmu/rat-sdk/issues">Tell us</a>. The <a href="https://github.com/fwmu/rat-sdk/tree/main/learn/jar">finished jar</a> is on GitHub, where it’s tested and proven whenever it changes.</p>
+</section>
+</div></div>
+</main>
+<script src="../theme.js"></script>
+<script>
+for (const box of document.querySelectorAll(".file")) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Copy";
+  button.onclick = async () => {
+    await navigator.clipboard.writeText(box.querySelector("code").textContent);
+    button.textContent = "Copied";
+    setTimeout(() => (button.textContent = "Copy"), 1500);
+  };
+  box.append(button);
+}
+const links = new Map([...document.querySelectorAll("#toc a")].map((a) => [a.hash.slice(1), a]));
+const mark = () => {
+  const now = [...document.querySelectorAll("section")].filter((s) => s.getBoundingClientRect().top < 140).at(-1);
+  for (const [id, a] of links) a.classList.toggle("on", id === now?.id);
+};
+addEventListener("scroll", mark, { passive: true });
+mark();
+</script>
+</body>
+</html>

@@ -162,6 +162,36 @@ assert n == 2
 for file in ("build.rs", "solana.rs"):
     shutil.copy(start / file, out / "port" / f"{file}.txt")
 
+# The guide. Its code comes from the files that CI tests and proves.
+def code(match):
+    name, want = match.group(1), html.unescape(match.group(2))
+    where, file = name.split("/")
+    folder = here.parent / {"blank": "starter/blank", "jar": "learn/jar"}[where]
+    lines = (folder / ("" if file == "test.js" else "src") / file).read_text().rstrip("\n").split("\n")
+    if want == "#top":
+        first, last = 0, next(i for i, l in enumerate(lines) if l.startswith("state!")) - 2
+    elif want == "#all":
+        first, last = 0, len(lines) - 1
+    else:
+        first = next(i for i, l in enumerate(lines) if l.startswith(want))
+        last = next(i for i in range(first, len(lines)) if lines[i] in ("}", "});"))
+        while lines[first - 1].startswith("//"):
+            first -= 1
+    def paint(line):
+        if line.lstrip().startswith("//"):
+            return f'<span class="c">{html.escape(line)}</span>'
+        line = html.escape(line, quote=False)
+        if line.lstrip().startswith("ensures "):
+            return f'<span class="p">{line}</span>'
+        return re.sub(r"\b(fn|let|mut|pub|struct|use|mod|const|if|return|await|async)\b", r'<span class="k">\1</span>', line)
+    shown = "\n".join(map(paint, lines[first : last + 1]))
+    return f'<div class="file"><span>{file if file == "test.js" else "src/" + file}</span><pre><code>{shown}</code></pre></div>'
+(out / "learn").mkdir()
+learn, pieces = re.subn(r"<!--code (\S+?)\|(.+?)-->", code, (here / "learn.html").read_text())
+assert pieces == 10
+(out / "learn" / "index.html").write_text(learn.replace("{{STYLE}}", style))
+shutil.copy(here / "learn-card.png", out / "learn" / "card.png")
+
 # How hopSOL was moved, and the command that checked it.
 (out / "twin").mkdir()
 (out / "twin" / "index.html").write_text((here / "twin.html").read_text().replace("{{STYLE}}", style))

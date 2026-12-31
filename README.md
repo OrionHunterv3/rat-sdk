@@ -67,6 +67,8 @@ For a program that does real work, read [`escrow`](escrow/src/lib.rt). Two peopl
 
 [`staking`](staking/src/lib.rt) locks SOL for a time and pays a reward coin for it, in 160 lines. It [refuses 13 attacks](bench/src/staking.rs), and 200 random stakes pay what a separate model says. [Its rules and reward math are proven](#what-is-proven). Moving the SOL and minting the coin are only tested.
 
+New to this? [The guide](https://ratsdk.fun/learn/) builds a small program step by step, from nothing to its first proof.
+
 To start a program:
 
 ```sh

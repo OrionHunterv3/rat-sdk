@@ -2,6 +2,8 @@
 
 A Solana program written in Rattle with [rat-sdk](https://github.com/fwmu/rat-sdk). Your program is in `src/lib.rt`, and its rules are in `src/rules.rt`.
 
+[The guide](https://ratsdk.fun/learn/) explains every part of it.
+
 You need Node 20.18 or newer, Rust and the [Solana CLI](https://solana.com/docs/intro/installation).
 
 ```sh
