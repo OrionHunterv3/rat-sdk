@@ -1,0 +1,79 @@
+//! A vault for SOL that nobody has an ordinary key for. Hashes open it, and each key opens it once.
+//!
+//! Its address is the hash of a key made of hashes, so there is nothing to set up: send SOL to it.
+//! To spend, sign where the SOL goes and which vault gets the rest. That one has a new key.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+mod rules;
+
+use rat_sdk::{hash::sha256, instructions, pda, refuse, same, system, Address, Args, Input};
+use rules::*;
+
+/// The part of a hash that is kept, 224 bits.
+type Value = [u8; BYTES];
+
+instructions! {
+    0 => spend,
+}
+
+/// Hashes `value` from step `from` up to 255. The chain and the step are in each hash, so no two of them are alike.
+#[inline(always)]
+fn climb(chain: u8, from: u8, value: &Value) -> Value {
+    let mut block = [0u8; BYTES + 2];
+    block[0] = chain;
+    block[2..].copy_from_slice(value);
+    let mut step = from;
+    while step < 255 {
+        block[1] = step;
+        let next = sha256(&[&block]);
+        block[2..].copy_from_slice(&next[..BYTES]);
+        step += 1;
+    }
+    let mut end = [0; BYTES];
+    end.copy_from_slice(&block[2..]);
+    end
+}
+
+/// The key that this signature belongs to, if it signs `message`. For any other message it's a key that nobody has.
+fn key(message: &Value, signature: &[u8; BYTES * CHAINS]) -> Result<Address, u64> {
+    let mut ends = [0u8; BYTES * CHAINS];
+    let mut sum = 0;
+    let mut last = (0, 0);
+    let mut i = 0;
+    while i < CHAINS {
+        let byte = if i < BYTES {
+            sum = count(sum, message[i] as u64);
+            message[i]
+        } else {
+            if i == BYTES { last = two_bytes(sum); }
+            if i == BYTES { last.0 as u8 } else { last.1 as u8 }
+        };
+        let value: &Value = signature[i * BYTES..][..BYTES].try_into().map_err(|_| refuse(BAD_SIGNATURE))?;
+        ends[i * BYTES..][..BYTES].copy_from_slice(&climb(i as u8, byte, value));
+        i += 1;
+    }
+    Ok(sha256(&[&ends]))
+}
+
+/// Sends `amount` to `to`, and all the rest to `next`.
+/// accounts: [vault: mut, to: mut, next: mut, system]
+/// data: [bump: u8, salt: u32, amount: u64, signature: 840 bytes]
+fn spend(input: Input<4>) -> Result<(), u64> {
+    let [mut vault, mut to, mut next, _system] = input.accounts;
+    let mut args = Args::new(input.data);
+    let bump = [args.u8()?];
+    let salt = args.bytes::<4>()?;
+    let amount = args.u64()?;
+    let signature = args.bytes::<{ BYTES * CHAINS }>()?;
+    args.end()?;
+    let left = rest(vault.lamports(), amount).map_err(refuse)?;
+    let whole = sha256(&[b"rat-sdk quantum vault", input.program, vault.key(), to.key(), next.key(), &amount.to_le_bytes(), salt]);
+    let mut message = [0; BYTES];
+    message.copy_from_slice(&whole[..BYTES]);
+    let key = key(&message, signature)?;
+    let seeds: [&[u8]; 3] = [b"quantum", &key, &bump];
+    if !same(vault.key(), &pda::derive(&seeds, input.program).map_err(|_| refuse(BAD_SIGNATURE))?) { return Err(refuse(BAD_SIGNATURE)); }
+    system::transfer_signed(&mut vault, &mut to, amount, &[&seeds])?;
+    if left == 0 { return Ok(()); }
+    system::transfer_signed(&mut vault, &mut next, left, &[&seeds])
+}

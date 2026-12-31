@@ -1,0 +1,20 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌*◌, ◌≤◌
+from std.Path use ◌≡◌
+
+-- Someone has a signature, and wants one for another message. They can only raise bytes.
+-- `sum` is what the first 28 bytes add up to in the signed message, and `sum'` in theirs. `high` and `low` are the count.
+-- If none of their bytes is lower, the sums are the same. No byte went up either, so it's the same message.
+pub cannot_forge : (sum sum' high low high' low' : ℕ)
+    → high * 256 + low + sum ≡ 28 * 255
+    → high' * 256 + low' + sum' ≡ 28 * 255
+    → sum ≤ sum'
+    → high ≤ high'
+    → low ≤ low'
+    → sum ≡ sum'
+cannot_forge sum sum' high low high' low' signed theirs up high_up low_up =
+    omega only (signed, theirs, up, high_up, low_up)

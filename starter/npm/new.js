@@ -47,11 +47,11 @@ if (process.argv[2] === "twin" && process.argv.length > 3) await import("./twin.
 
 let words = process.argv.slice(2);
 const blank = words.includes("--blank");
-const whole = ["lottery", "launchpad"].filter((kind) => words.includes(`--${kind}`));
-words = words.filter((word) => !["--blank", "--lottery", "--launchpad"].includes(word));
+const whole = ["lottery", "launchpad", "quantum"].filter((kind) => words.includes(`--${kind}`));
+words = words.filter((word) => !["--blank", "--lottery", "--launchpad", "--quantum"].includes(word));
 const at = words.indexOf("--with");
 if (whole.length + blank + (at >= 0) > 1) {
-  console.error("Pick one: --blank, --with, --lottery or --launchpad.");
+  console.error("Pick one: --blank, --with, --lottery, --launchpad or --quantum.");
   process.exit(1);
 }
 const rules = at < 0 ? null : (words.splice(at, 2)[1] ?? "").split(",").filter(Boolean);
@@ -69,6 +69,7 @@ if (words.length > (words[0] === "new" ? 2 : 1) || !/^[a-z][a-z0-9-]*$/.test(nam
        npx rat-sdk new my-safe --with limit,heir   a safe with the rules you pick
        npx rat-sdk new my-lottery --lottery         a lottery that runs by itself
        npx rat-sdk new my-launchpad --launchpad     coins on a curve that become a pool
+       npx rat-sdk new my-vault --quantum           a vault that opens with hashes, not with an ordinary key
        npx rat-sdk add                      proven rules to put in your program
        npx rat-sdk client src/lib.rt client.ts
        npx rat-sdk deploy
@@ -99,7 +100,7 @@ for (const file of [".github/workflows/preview.yml", "Cargo.toml", "README.md", 
   const text = readFileSync(path, "utf8").replaceAll("my-program", name).replaceAll("my_program", name.replaceAll("-", "_"));
   writeFileSync(path, text);
 }
-console.log(`Made ${name}: ${blank ? "one small instruction" : whole.length ? `a ${whole[0]}` : rules ? `a safe for SOL with ${rules.join(", ")}` : "a vault for SOL"}, its tests and its first proof.
+console.log(`Made ${name}: ${blank ? "one small instruction" : whole.length ? whole[0] === "quantum" ? "a vault that opens with hashes" : `a ${whole[0]}` : rules ? `a safe for SOL with ${rules.join(", ")}` : "a vault for SOL"}, its tests and its first proof.
 
   cd ${name}
   npm install

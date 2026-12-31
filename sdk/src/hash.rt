@@ -1,0 +1,14 @@
+//! Hashes that Solana works out for the program.
+#[allow(improper_ctypes)] // The runtime reads `&[T]` as a pointer and a length.
+unsafe extern "C" {
+    fn sol_sha256(parts: *const &[u8], n: u64, out: *mut [u8; 32]) -> u64;
+}
+
+/// SHA-256 of all parts, one after the other. It costs about 100 compute units for something short.
+#[inline(always)]
+pub fn sha256(parts: &[&[u8]]) -> [u8; 32] {
+    let mut out = [0; 32];
+    // It fails only for more than 20,000 parts, and then it stops the program.
+    unsafe { sol_sha256(parts.as_ptr(), parts.len() as u64, &mut out) };
+    out
+}

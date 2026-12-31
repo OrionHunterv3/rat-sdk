@@ -9,11 +9,13 @@ For programs that use many accounts, such as ones that swap through Jupiter. [ho
 - `part!`, for lists in a state, and `U16`.
 - `start` fills in a new account in place, for a state that is too big for the stack.
 - `address("…")`: addresses as text, worked out when you build.
+- `hash::sha256`.
 - `system::transfer_signed` sends SOL out of an address of your program, such as a vault.
 - `rest.close` closes an account into one that may be named twice, such as a shop's owner who is also the customer.
 
 ## The examples, 31 December 2026
 
+- [A vault that opens with hashes](starter/quantum) and not with an ordinary key, for the day that a quantum computer can break those. Its safety rule is proven.
 - The escrow's taker says which coins they pay and get, so the maker can't swap them for others at the last moment. Found by [User311003](https://github.com/fwmu/rat-sdk/issues/20).
 - The launchpad says that its fee account needs SOL before the first small trade, and a test shows it. Found by [esp-qa](https://github.com/fwmu/rat-sdk/issues/19).
 - The check of the vault's bytes against Solana uses today's rent, and tries balances on both sides of the minimum. Found by [awfyfatahillah12](https://github.com/fwmu/rat-sdk/issues/18).

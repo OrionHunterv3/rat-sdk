@@ -1,0 +1,49 @@
+//! The arithmetic that makes a signature impossible to change. Rattle proves each `ensures` below, for every possible input.
+//! The lines with `#[total]`, `requires` and `ensures` are for Rattle. The rest is what runs on Solana.
+//!
+//! A signature is 30 values, one for each byte of what is signed. For a byte `b`, it's a secret that was hashed `b` times.
+//! So anyone can turn it into the signature for a higher byte, by hashing it once more, and nobody can make one for a lower byte.
+//! The last two bytes count how far all the others are from 255. If one of those goes up, the count goes down.
+//! That is the whole trick: every other message needs a lower byte somewhere. `cannot_forge` in proofs.antt says so.
+
+/// How many bytes of the message's hash are signed.
+pub const BYTES: usize = 28;
+/// Those, and the two that count.
+pub const CHAINS: usize = 30;
+
+pub const BAD_SIGNATURE: u64 = 10;
+pub const NOTHING: u64 = 11;
+pub const TOO_MUCH: u64 = 12;
+
+/// Adds how far `byte` is from 255 to the count.
+#[inline(always)]
+#[total]
+pub fn count(sum: u64, byte: u64) -> u64
+    requires { (sum ≤ 7140) × (byte ≤ 255) }
+    ensures exact { result + byte ≡ sum + 255 }
+{
+    sum + (255 - byte)
+}
+
+/// The count as two bytes.
+#[inline(always)]
+#[total]
+pub fn two_bytes(sum: u64) -> (u64, u64)
+    requires { sum ≤ 7140 }
+    ensures exact { result.0 * 256 + result.1 ≡ sum }
+    ensures bytes { (result.0 ≤ 255) × (result.1 ≤ 255) }
+{
+    (sum / 256, sum % 256)
+}
+
+/// What goes on to the next vault. Nothing stays behind, since this key is used up.
+#[inline(always)]
+#[total]
+pub fn rest(has: u64, amount: u64) -> Result<u64, u64>
+    ensures nothing_stays { (left : _) → result ≡ Ok left → amount + left ≡ has }
+    ensures something_goes { (left : _) → result ≡ Ok left → 0 < amount }
+{
+    if amount == 0 { return Err(NOTHING); }
+    if amount > has { return Err(TOO_MUCH); }
+    Ok(has - amount)
+}

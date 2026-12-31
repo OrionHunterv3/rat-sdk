@@ -1,7 +1,7 @@
-name: lottery and launchpad
+name: lottery, launchpad and quantum vault
 on:
   push:
-    paths: ['starter/lottery/**', 'starter/launchpad/**', 'starter/template/**', 'starter/npm/new.js', 'sdk/**', 'rat-build/**', '.github/workflows/money.yml']
+    paths: ['starter/lottery/**', 'starter/launchpad/**', 'starter/quantum/**', 'starter/template/**', 'starter/npm/new.js', 'sdk/**', 'rat-build/**', '.github/workflows/money.yml']
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [lottery, launchpad]
+        kind: [lottery, launchpad, quantum]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -55,6 +55,12 @@ jobs:
             broken 's|kept > pot / 10|kept > pot / 5|'
             broken 's/Ok(luck % tickets)/Ok(luck)/'
             broken 's/now >= ends/now > ends/'
+          elif [ ${{ matrix.kind }} = quantum ]; then
+            broken 's/sum + (255 - byte)/sum + byte/'
+            broken 's|(sum / 256, sum % 256)|(sum / 255, sum % 255)|'
+            broken 's/Ok(has - amount)/Ok(has)/'
+            cp /tmp/right src/rules.rt && sed -i '/low ≤ low/d; s/, low_up//; s/ low_up / /' proofs.antt
+            if ./prove.sh > /tmp/out 2>&1; then echo "::error::it proved without the low byte"; exit 1; fi
           else
             broken 's/sol, left) + 1;/sol, left);/'
             broken 's/mul_div(amount, sol, tokens);/mul_div(amount, sol, tokens) + 1;/'
