@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How fat is your Solana program?</title>
+<meta name="description" content="Paste the address of any Solana program and a rat on a scale tells you how big it is, and how much SOL it takes to keep it there.">
+<meta property="og:title" content="How fat is your Solana program?">
+<meta property="og:description" content="Paste its address. The rat gets on the scale.">
+<meta property="og:url" content="https://ratsdk.fun/fat/">
+<meta property="og:image" content="https://ratsdk.fun/fat/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#0b0d11">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "light" ? "light" : "dark" } catch {}</script>
+{{STYLE}}
+<style>
+nav, main { max-width: 1080px }
+main { padding-top: 56px }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); grid-template-areas: "say stage" "result stage"; grid-template-rows: auto 1fr; gap: 0 32px }
+.say { grid-area: say }
+h1 { margin: 0; color: var(--strong); font-size: clamp(36px, 5.2vw, 58px); line-height: 1.04; letter-spacing: -.035em; font-weight: 600; text-wrap: balance }
+h1 em { color: var(--red); font-style: normal }
+.lead { margin: 16px 0 0; font-size: 18px }
+#form { display: flex; gap: 8px; margin: 26px 0 0; padding: 6px; border: 1px solid var(--line); border-radius: 14px }
+#form:focus-within { border-color: var(--red) }
+#form input { flex: 1; min-width: 0; padding: 9px 12px; border: 0; outline: 0; background: none; color: var(--strong); font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace }
+#form input::placeholder { color: var(--soft); opacity: 1 }
+#form button { flex: none; padding: 9px 18px; border: 0; border-radius: 9px; background: #d5330d; color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer }
+#form button:hover { background: #bd2c0a }
+#form button[disabled] { opacity: .6; cursor: default }
+.tries { margin: 12px 0 0; color: var(--soft); font-size: 14px }
+.tries button, #actions button { padding: 5px 12px; border: 1px solid var(--line); border-radius: 99px; background: none; color: var(--strong); font: inherit; font-size: 14px; cursor: pointer }
+.tries button { margin-left: 6px }
+.tries button:hover, #actions button:hover { border-color: var(--red) }
+#stage-box { grid-area: stage; position: relative; align-self: start; height: 500px }
+#stage { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent) }
+#stage:active { cursor: grabbing }
+#stage-box.flat { display: none }
+#result { grid-area: result; min-height: 236px; margin-top: 30px }
+#who { margin: 0; color: var(--soft); font-size: 15px; overflow-wrap: anywhere }
+#size { margin: 2px 0 0; color: var(--strong); font-size: clamp(42px, 6vw, 64px); line-height: 1.05; letter-spacing: -.04em; font-weight: 600; font-variant-numeric: tabular-nums }
+#size small { margin-left: 8px; color: var(--soft); font-size: 18px; letter-spacing: 0; font-weight: 400 }
+#name { margin: 6px 0 0; color: var(--red); font-size: 22px; font-weight: 600; letter-spacing: -.02em }
+#facts { margin: 12px 0 0; padding: 0; list-style: none }
+#facts li { margin: 4px 0 }
+#facts b { color: var(--strong); font-weight: 600; font-variant-numeric: tabular-nums }
+#actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px }
+#actions button { padding: 8px 16px; font-size: 15px }
+#oops { margin: 0; color: var(--strong); font-size: 18px }
+.more { max-width: 760px; margin-top: 72px }
+.more h2 { margin: 0 0 10px; color: var(--strong); font-size: 28px; line-height: 1.15; letter-spacing: -.03em; font-weight: 600 }
+#list { margin: 22px 0 0; padding: 0; list-style: none }
+#list li { margin: 0 }
+#list button { display: grid; grid-template-columns: 150px 1fr 92px; align-items: center; gap: 16px; width: 100%; padding: 8px 0; border: 0; background: none; color: var(--strong); font: inherit; font-size: 15px; text-align: left; cursor: pointer }
+#list button:hover span:first-child { text-decoration: underline; text-underline-offset: 3px }
+#list i { display: block; height: 12px; min-width: 3px; border-radius: 0 4px 4px 0; background: var(--soft); opacity: .45 }
+#list .ours i { background: var(--red); opacity: 1 }
+#list span:last-child { color: var(--soft); text-align: right; font-variant-numeric: tabular-nums }
+.shrunk td, .shrunk th { white-space: nowrap }
+@media (max-width: 860px) {
+  main { padding-top: 32px }
+  .top { grid-template-columns: minmax(0, 1fr); grid-template-areas: "say" "stage" "result"; grid-template-rows: none }
+  #stage-box { height: min(84vw, 400px); margin-top: 12px }
+  #result { margin-top: 12px; min-height: 0 }
+  #list button { grid-template-columns: 116px 1fr 78px; gap: 10px; font-size: 14px }
+  .more { margin-top: 56px }
+}
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="../learn/">learn</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<div class="top">
+<div class="say">
+<h1>How fat is <em>your program?</em></h1>
+<p class="lead">Paste the address of any Solana program. The rat gets on the scale.</p>
+<noscript><p>This page needs JavaScript to read the chain.</p></noscript>
+<form id="form" class="js-only" autocomplete="off"><input id="where" type="text" placeholder="Program address or explorer link" aria-label="Program address or explorer link" spellcheck="false" autocapitalize="off" autocorrect="off"><button id="go">Weigh it</button></form>
+<p class="tries js-only">Try <button type="button" data-try="Jupiter">Jupiter</button><button type="button" data-try="Token">Token</button><button type="button" data-try="hopSOL">hopSOL</button></p>
+</div>
+<div id="stage-box"><canvas id="stage" role="img" aria-label="A rat standing on a kitchen scale. Its belly shows how big the program is."></canvas></div>
+<div id="result" aria-live="polite">
+<div id="weight" hidden>
+<p id="who"></p>
+<p id="size"></p>
+<p id="name"></p>
+<ul id="facts"></ul>
+<div id="actions"><button type="button" id="post">Post it</button><button type="button" id="save">Save the picture</button><button type="button" id="link">Copy the link</button></div>
+</div>
+<p id="oops" hidden></p>
+</div>
+</div>
+
+<section class="more" id="known" hidden>
+<h2>Today’s weigh-in</h2>
+<p>Read from Solana just now. Big isn’t bad, since some of these do a lot. Click one to put it on the scale.</p>
+<ul id="list"></ul>
+</section>
+
+<section class="more">
+<h2>Why the weight matters</h2>
+<p>A program’s bytes live in an account, and that account has to hold SOL for as long as it’s there. More bytes need more SOL. It’s a deposit, not a fee, but you can’t use it while the program is up.</p>
+<p>We rebuilt a few programs with <a href="https://github.com/fwmu/rat-sdk">rat-sdk</a>:</p>
+<div class="wide"><table class="shrunk"><thead><tr><th scope="col"></th><th scope="col">In Anchor</th><th scope="col">In rat-sdk</th></tr></thead><tbody>
+<tr><th scope="row"><a href="https://github.com/hopsol-labs/hopsol">hopSOL</a>, liquid staking</th><td>455,920</td><td class="best">39,360</td></tr>
+<tr><th scope="row"><a href="https://github.com/fwmu/rat-sdk/tree/main/launchpad">A launchpad</a></th><td>190,048</td><td class="best">9,792</td></tr>
+<tr><th scope="row"><a href="https://github.com/fwmu/rat-sdk/tree/main/ports">A counter</a></th><td>118,112</td><td class="best">2,776</td></tr>
+</tbody></table></div>
+<p class="note">In bytes. Yours may shrink more, less, or not at all. A smaller upgrade doesn’t give back the SOL of a program that’s already up, so size is easiest to win before you deploy. rat-sdk is experimental and unaudited.</p>
+</section>
+
+<section class="more">
+<h2>How the scale works</h2>
+<p>Your browser asks a public Solana server for the program’s account and reads the program’s length from it. We never see the address. The size is the program itself, without the empty room that many accounts keep after it. The needle and the belly use a log scale, or almost everything would look tiny next to the largest ones.</p>
+</section>
+</main>
+<script src="../theme.js"></script>
+<script src="weigh.js"></script>
+<script src="scene.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

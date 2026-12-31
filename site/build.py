@@ -230,6 +230,13 @@ assert n == len(list((here.parent / "starter/parts").glob("*.rt")))
 (out / "parts" / "index.html").write_text(parts.replace("{{STYLE}}", style))
 shutil.copy(here / "parts-card.png", out / "parts" / "card.png")
 
+# How fat is your program?
+(out / "fat").mkdir()
+(out / "fat" / "index.html").write_text((here / "fat.html").read_text().replace("{{STYLE}}", style))
+for file in ("weigh.js", "scene.js", "page.js"):
+    shutil.copy(here / "fat" / file, out / "fat" / file)
+shutil.copy(here / "fat-card.png", out / "fat" / "card.png")
+
 # How hopSOL was moved, and the command that checked it.
 (out / "twin").mkdir()
 (out / "twin" / "index.html").write_text((here / "twin.html").read_text().replace("{{STYLE}}", style))

@@ -28,7 +28,7 @@ Push it to GitHub, and Rattle's compiler checks its rules there for every possib
 | | |
 |---|---|
 | **Proven** | You write what must always be true next to the code. A compiler checks it for every input, not only for the ones that you thought to test. |
-| **Small** | The same vault is 1,872 bytes here and 118,120 in Anchor. You pay rent for each byte. |
+| **Small** | The same vault is 1,872 bytes here and 118,120 in Anchor. More bytes lock up more SOL. [Weigh yours](https://ratsdk.fun/fat/). |
 | **Fast** | It takes about as much compute as Pinocchio's fastest entrypoint, and a fraction of Anchor's. |
 | **Strict** | A missing, extra or repeated account is refused before your code runs. |
 
@@ -122,14 +122,13 @@ Blood's version is the smallest and fastest. Ours also refuses extra and repeate
 
 ```mermaid
 flowchart LR
-  A["src/*.rt"] --> B{"Rattle's compiler"}
-  B -- "a promise can be false" --> X["build fails"]
-  B -- "true for every input" --> C["rat-build"]
-  C --> D["cargo build-sbf"]
-  D --> E["program.so"]
-  E --> F{"Z3, on the vault's bytes"}
-  F -- "all 163 instructions" --> G["devnet"]
+  A["your .rt file"] --> B{"Rattle"}
+  B -- "a promise can be false" --> X["no build"]
+  B -- "true for every input" --> C["rat-build and<br>cargo build-sbf"]
+  C --> E["program.so"]
 ```
+
+The SOL vault goes one step further. Its finished `program.so` is proven too, all 163 instructions.
 
 | What | Checked by | Where |
 |---|---|---|
