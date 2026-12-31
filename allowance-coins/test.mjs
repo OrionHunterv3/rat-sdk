@@ -44,7 +44,7 @@ async function fresh(by, most = 100n * M, inside = 1000n * M, mint) {
   const fill = (who) => { const d = new Uint8Array(165); d.set(encode(mint)); d.set(encode(who), 32); new DataView(d.buffer).setBigUint64(64, inside, true); d[108] = 1; put(coins, d, by); };
   const open = (who = owner, where = at) => call(0, [signs(who), plain(where), reads(agent), reads(coins), reads(by), reads(SYSTEM)], most);
   fill(owner.address); assert.equal(await open(), WRONG_ADDRESS, "the coins have to belong to it");
-  fill(at); assert.equal(await open(), "ok");
+  fill(at); assert.equal(await open(owner, thief.address), WRONG_ADDRESS, "it only opens at its own address"); assert.equal(await open(), "ok");
   const [shop, loot, mine] = await Promise.all([holder(by, mint, await key(), 0n), holder(by, mint, thief, 0n), holder(by, mint, owner, 0n)]);
   return { by, mint, owner, agent, thief, coins, at, open, shop, loot, mine, left: () => held(coins),
     pay: (n, { who = signs(agent), to = shop, from = coins, of = mint, token = by } = {}) => call(1, [who, plain(at), plain(from), plain(to), reads(of), reads(token)], n),
