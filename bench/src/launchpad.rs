@@ -198,6 +198,20 @@ fn one(name: &str, version: &str, so: &str, anchor: bool) -> String {
         e.check(&c);
     }
 
+    // With an empty fee account, Solana refuses a trade whose fee is under the minimum, and nothing moves.
+    // Once the account holds the minimum, the same trade works.
+    let fees = Pubkey::new_from_array(FEES);
+    e.svm.set_account(fees, Account::default()).unwrap();
+    let before = (e.price(&c), e.held(mine));
+    let got = e.trade(&a, &with, call(1, m, u64::MAX));
+    assert!(got.as_ref().is_err_and(|x| x.contains("InsufficientFundsForRent")), "{name}: {got:?}");
+    assert_eq!((e.price(&c), e.held(mine)), before, "a refused trade moved something");
+    let least = e.svm.minimum_balance_for_rent_exemption(0);
+    e.svm.airdrop(&fees, least).unwrap();
+    e.trade(&a, &with, call(1, m, u64::MAX)).unwrap_or_else(|x| panic!("{name}: a small trade: {x}"));
+    assert!(e.lamports(fees) > least);
+    e.check(&c);
+
     // Everyone sells out, and the curve is back to nothing but dust. Then it sells out for good.
     for (who, at) in [(&a, mine), (&b, theirs)] {
         let all = e.held(at);

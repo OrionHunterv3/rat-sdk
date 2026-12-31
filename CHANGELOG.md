@@ -12,6 +12,12 @@ For programs that use many accounts, such as ones that swap through Jupiter. [ho
 - `system::transfer_signed` sends SOL out of an address of your program, such as a vault.
 - `rest.close` closes an account into one that may be named twice, such as a shop's owner who is also the customer.
 
+## The examples, 31 December 2026
+
+- The escrow's taker says which coins they pay and get, so the maker can't swap them for others at the last moment. Found by [User311003](https://github.com/fwmu/rat-sdk/issues/20).
+- The launchpad says that its fee account needs SOL before the first small trade, and a test shows it. Found by [esp-qa](https://github.com/fwmu/rat-sdk/issues/19).
+- The check of the vault's bytes against Solana uses today's rent, and tries balances on both sides of the minimum. Found by [awfyfatahillah12](https://github.com/fwmu/rat-sdk/issues/18).
+
 ## The npm package 0.6.0, 31 December 2026
 
 - `npx rat-sdk new my-safe --with limit,heir` makes a whole safe for SOL with the rules you pick: the program, its tests and its proofs. There are 15 of them, and CI builds and tests every one.
