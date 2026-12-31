@@ -218,7 +218,9 @@ fn solv(e: &mut Env) {
     e.step("buy, another's voucher that exists", BUY, &n(1), with(buys(stranger, a), 2, new(held(&buyer, &a))), &[3]);
     e.step("buy, cost doesn't fit", BUY, &n(2), buys(buyer, b), &[2]);
     e.step("buy, not enough SOL", BUY, &n(1), buys(buyer, b), &[2]);
-    e.step("buy with a voucher as the config", BUY, &n(1), with(buys(buyer, a), 1, new(held(&buyer, &a))), &[2]);
+    let voucher = e.svm.get_account(&held(&buyer, &a)).unwrap().data;
+    e.put(key(19).pubkey(), id, SOL, voucher);
+    e.step("buy with a voucher as the config", BUY, &n(1), with(buys(buyer, a), 1, new(key(19).pubkey())), &[2]);
 
     e.step("pause, a stranger", TOGGLE, &[0], vec![new(a), signs(stranger)], &[3]);
     e.step("pause, unsigned", TOGGLE, &[0], vec![new(a), reads(shop)], &[]);
@@ -326,7 +328,8 @@ fn main() {
         println!("\n{port}: {} bytes in Anchor, {} in rat-sdk", theirs.0, ours.0);
         for ((name, a, before), (_, b, after)) in theirs.1.into_iter().zip(ours.1) {
             // Where a sum doesn't fit, Anchor's code panics and the port returns the runtime's error for it.
-            let clean = |b: &str| b.ends_with("ArithmeticOverflow)") || b.ends_with("InsufficientFunds)");
+            // It also runs out of memory on a text that claims to be longer than the account.
+            let clean = |b: &str| ["ArithmeticOverflow)", "InsufficientFunds)", "Custom(3003))"].iter().any(|e| b.ends_with(e));
             let same = before == after && match (&a, &b) {
                 (Ok(_), Ok(_)) => true,
                 (Err(a), Err(b)) => a == b || a.ends_with("ProgramFailedToComplete)") && clean(b),
