@@ -1,0 +1,124 @@
+//! Snakes that are programs. Anyone sends one in, this program runs both of them, and the winner stays in the pit.
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+pub mod luck;
+pub mod rules;
+
+use rat_sdk::{instructions, pda, refuse, same, state, state::State, system, sysvar, Address, Input, U16, U32, U64};
+
+pub const NOT_SIGNED: u64 = 10;
+pub const WRONG_ACCOUNT: u64 = 11;
+pub const BAD_SNAKE: u64 = 12;
+pub const TOO_SOON: u64 = 13;
+pub const TOO_LATE: u64 = 14;
+pub const HAS_FOUGHT: u64 = 15;
+
+state! {
+    /// A player's snake. Its address comes from "snake" and the player's.
+    pub struct Entry = 1 {
+        player: Address,
+        /// When it was sent in. 0 once it has fought.
+        slot: U64,
+        size: U16,
+        code: [u8; rules::CODE_BYTES],
+    }
+}
+
+state! {
+    /// The pit. Its address comes from "pit". It has both snakes of the last fight, so anyone can watch that one again.
+    pub struct Pit = 2 {
+        who: [Address; 2],
+        size: [U16; 2],
+        code: [[u8; rules::CODE_BYTES]; 2],
+        /// Which of the two is the champion now, and which one was before the last fight.
+        top: U16,
+        was: U16,
+        luck: U32,
+        turns: U32,
+        /// How many fights the champion has survived, and when it became one, in seconds since 1970.
+        held: U64,
+        since: U64,
+        /// The most fights that any champion has survived, and whose it was.
+        record: U64,
+        record_who: Address,
+        fights: U64,
+    }
+}
+
+instructions! {
+    0 => enter,
+    1 => fight,
+}
+
+/// Sends in a snake, or another one in its place. It's fixed before anyone knows the luck of its fight.
+/// accounts: [player: signer mut, entry: mut, system]
+/// data: [the snake: 1 to 100 Solana instructions]
+fn enter(input: Input<3>) -> Result<(), u64> {
+    let [mut player, mut entry, _system] = input.accounts;
+    let code = input.data;
+    if !player.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    if code.is_empty() || code.len() > rules::CODE_BYTES || code.len() % 8 != 0 { return Err(refuse(BAD_SNAKE)); }
+    let who = *player.key();
+    let (address, bump) = pda::find(&[b"snake", &who], input.program)?;
+    if !same(entry.key(), &address) { return Err(refuse(WRONG_ACCOUNT)); }
+    if same(entry.owner(), &system::SYSTEM) {
+        system::create(&mut player, &mut entry, Entry::SPACE, input.program, &[&[b"snake", &who, &[bump]]])?;
+        entry.start::<Entry>(input.program)?;
+    }
+    let e = entry.load_mut::<Entry>(input.program)?;
+    e.player = who;
+    e.slot.set(sysvar::clock().slot);
+    e.size.set(code.len() as u16);
+    e.code[..code.len()].copy_from_slice(code);
+    Ok(())
+}
+
+/// Lets a snake fight the champion. Anyone may send this. The luck is the hash of the first block after it was sent in.
+/// accounts: [payer: signer mut, entry: mut, pit: mut, system]
+fn fight(input: Input<4>) -> Result<(), u64> {
+    let [mut payer, mut entry, mut pit, _system] = input.accounts;
+    if !payer.is_signer() { return Err(refuse(NOT_SIGNED)); }
+    let (address, bump) = pda::find(&[b"pit"], input.program)?;
+    if !same(pit.key(), &address) { return Err(refuse(WRONG_ACCOUNT)); }
+    let clock = sysvar::clock();
+    // `load_mut` checks that the account is ours and is an entry. Only `enter` makes those.
+    let e = entry.load_mut::<Entry>(input.program)?;
+    let slot = e.slot.get();
+    if slot == 0 { return Err(refuse(HAS_FOUGHT)); }
+    let luck = luck::after(slot).map_err(refuse)?;
+    e.slot.set(0);
+    let size = e.size.get() as usize;
+
+    let first = same(pit.owner(), &system::SYSTEM);
+    if first {
+        system::create(&mut payer, &mut pit, Pit::SPACE, input.program, &[&[b"pit", &[bump]]])?;
+        pit.start::<Pit>(input.program)?;
+    }
+    let p = pit.load_mut::<Pit>(input.program)?;
+    let top = p.top.get() as usize & 1;
+    let new = 1 - top;
+    p.who[new] = e.player;
+    p.size[new].set(size as u16);
+    p.code[new] = e.code;
+    p.luck.set(luck);
+    let won = if first { true } else {
+        let end = rules::fight(&p.code[top][..p.size[top].get() as usize], &p.code[new][..size], luck);
+        p.was.set(top as u16);
+        p.turns.set(end.turns);
+        p.fights.set(p.fights.get() + 1);
+        end.winner == 1   // a draw leaves the champion where it is
+    };
+    if won {
+        p.top.set(new as u16);
+        p.held.set(0);
+        p.since.set(clock.time as u64);
+    } else {
+        let held = p.held.get() + 1;
+        p.held.set(held);
+        if held > p.record.get() {
+            p.record.set(held);
+            p.record_who = p.who[top];
+        }
+    }
+    Ok(())
+}

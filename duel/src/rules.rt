@@ -1,0 +1,274 @@
+//! The rules: two snakes in a pit. Each one is a small Solana program, and `think` is the machine that runs it.
+
+pub const CODE: usize = 100;          // the most instructions a snake can have
+pub const CODE_BYTES: usize = CODE * 8;
+pub const BANK: u32 = 10_000;         // the instructions a snake may run in a whole fight
+pub const TURNS: u32 = 112;
+pub const CALM: u32 = 40;             // the first turn on which the walls come in
+pub const CLOSE: u32 = 12;            // and they do it again after so many turns
+pub const HUNGRY: u32 = 24;           // a snake that eats nothing for so long gets shorter
+pub const LONGEST: u8 = 60;
+const WALL: u8 = 255;
+const STEP: [u8; 4] = [240, 1, 16, 255]; // up, right, down, left, as steps on a board of 16 by 16
+
+/// What a snake sees, at r1. The board is at 32: 0 is free, 1 and 2 are the snakes, 255 is wall.
+pub const SEEN: usize = 32 + 256;
+
+#[derive(Clone, Copy)]
+pub struct Snake {
+    code: [u64; CODE],
+    len: u32,
+    bank: u32,
+    body: [u8; 64],
+    head: u8,                         // where in `body` the head is
+    long: u8,
+    way: u8,
+    since: u8,
+    pub ate: u8,
+}
+
+pub struct End {
+    /// 0 or 1 is the winner. 2 is a draw.
+    pub winner: u8,
+    pub turns: u32,
+    pub long: [u8; 2],
+}
+
+impl Snake {
+    #[inline(never)]
+    fn read(&mut self, code: &[u8], at: u8, way: u8) {
+        let mut n = 0;
+        while n < CODE && n * 8 + 8 <= code.len() {
+            let mut word = [0u8; 8];
+            word.copy_from_slice(&code[n * 8..n * 8 + 8]);
+            self.code[n] = u64::from_le_bytes(word);
+            n += 1;
+        }
+        self.len = n as u32;
+        self.bank = BANK;
+        self.way = way;
+        self.long = 3;
+        self.head = 2;
+        let step = STEP[way as usize & 3];
+        self.body[0] = at;
+        self.body[1] = at.wrapping_add(step);
+        self.body[2] = at.wrapping_add(step).wrapping_add(step);
+    }
+    #[inline(always)]
+    fn at(&self) -> u8 { self.body[self.head as usize & 63] }
+    #[inline(always)]
+    fn tail(&self) -> u8 { self.body[self.head.wrapping_add(1).wrapping_sub(self.long) as usize & 63] }
+}
+
+#[inline(always)]
+fn apart(a: u8, b: u8) -> u8 { (a >> 4).abs_diff(b >> 4) + (a & 15).abs_diff(b & 15) }
+
+/// Runs a snake's instructions on what it sees. Anything that Solana would stop for makes it go straight on.
+#[inline(never)]
+fn think(s: &mut Snake, seen: &[u8; SEEN]) -> u8 {
+    let mut r = [0u64; 16];
+    let mut own = [0u8; 256];
+    r[1] = 0x4_0000_0000;
+    r[10] = 0x2_0000_1000;
+    let (mut pc, mut left) = (0usize, s.bank);
+    let mut answer = 1;
+    while left != 0 && pc < s.len as usize && pc < CODE {
+        left -= 1;
+        let word = s.code[pc];
+        pc += 1;
+        let d = (word >> 8) as usize & 15;
+        let from = r[(word >> 12) as usize & 15];
+        let to = r[d];
+        let imm = (word as i64 >> 32) as u64;
+        let off = (word >> 16) as i16 as i64;
+        let op = word as u8;
+        // The lowest three bits say what kind it is, and bit 3 says if the other value is a register.
+        let by = if op & 8 != 0 { from } else { imm };
+        match op & 7 {
+            7 => {
+                if d > 9 { break; }
+                r[d] = match op & 0xf0 {
+                    0x00 => to.wrapping_add(by),
+                    0x10 => to.wrapping_sub(by),
+                    0x20 => to.wrapping_mul(by),
+                    0x40 => to | by,
+                    0x50 => to & by,
+                    0x60 => to << (by & 63),
+                    0x70 => to >> (by & 63),
+                    0xa0 => to ^ by,
+                    0xb0 => by,
+                    _ => break,
+                };
+            }
+            5 => {
+                let jump = match op & 0xf0 {
+                    0x00 => true,
+                    0x10 => to == by,
+                    0x20 => to > by,
+                    0x30 => to >= by,
+                    0x40 => to & by != 0,
+                    0x50 => to != by,
+                    0xa0 => to < by,
+                    0xb0 => to <= by,
+                    0x90 => {
+                        if op == 0x95 && r[0] <= 2 { answer = r[0] as u8; }
+                        break;
+                    }
+                    _ => break,
+                };
+                if jump { pc = (pc as i64 + off) as usize; }
+            }
+            1 if op == 0x71 && d < 10 => {
+                let at = from.wrapping_add(off as u64);
+                let (i, j) = (at.wrapping_sub(0x4_0000_0000), at.wrapping_sub(0x2_0000_0f00));
+                r[d] = if i < SEEN as u64 { seen[i as usize] as u64 } else if j < 256 { own[j as usize] as u64 } else { break };
+            }
+            3 if op == 0x73 => {
+                let j = to.wrapping_add(off as u64).wrapping_sub(0x2_0000_0f00);
+                if j >= 256 { break; }
+                own[j as usize] = from as u8;
+            }
+            _ => break,
+        }
+    }
+    s.bank = left;
+    answer
+}
+
+/// The whole fight, from 32 bits of luck. It always ends, whatever the snakes do.
+#[inline(never)]
+pub fn fight(a: &[u8], b: &[u8], luck: u32) -> End {
+    let none = Snake { code: [0; CODE], len: 0, bank: 0, body: [0; 64], head: 0, long: 0, way: 0, since: 0, ate: 0 };
+    let mut s = [none; 2];
+    s[0].read(a, 8 * 16 + 1, 1);
+    s[1].read(b, 8 * 16 + 14, 3); // an odd number of steps apart, and both always move, so the heads never want the same cell
+    let mut seen = [0u8; SEEN];
+    let mut i = 0u8;
+    loop {
+        if i < 16 || i >= 240 || i & 15 == 0 || i & 15 == 15 { seen[32 + i as usize] = WALL; }
+        if i == 255 { break; }
+        i += 1;
+    }
+    let mut k = 0;
+    while k < 3 {
+        seen[32 + s[0].body[k] as usize] = 1;
+        seen[32 + s[1].body[k] as usize] = 2;
+        k += 1;
+    }
+    let mut luck = luck | 1;
+    let mut cheese = 0u8;             // 0 is a corner of the wall, so it's never there
+    let (mut turn, mut wall, mut next) = (0u32, 0u8, CALM);
+    let winner = loop {
+        if turn == next && wall < 5 {
+            wall += 1;
+            next += CLOSE;
+            let (lo, hi) = (wall, 15 - wall);
+            let mut c = lo;
+            while c <= hi {
+                seen[32 + (lo << 4 | c) as usize] = WALL;
+                seen[32 + (hi << 4 | c) as usize] = WALL;
+                seen[32 + (c << 4 | lo) as usize] = WALL;
+                seen[32 + (c << 4 | hi) as usize] = WALL;
+                c += 1;
+            }
+        }
+        if cheese == 0 || seen[32 + cheese as usize] == WALL {
+            cheese = 0;
+            let (lo, wide) = (wall + 2, 12 - 2 * wall); // not where the walls come next
+            let mut tries = 8;
+            while tries != 0 && cheese == 0 {
+                luck ^= luck << 13;
+                luck ^= luck >> 17;
+                luck ^= luck << 5;
+                let row = lo + (((luck >> 8 & 255) * wide as u32) >> 8) as u8;
+                let col = lo + (((luck >> 16 & 255) * wide as u32) >> 8) as u8;
+                let at = (row & 15) << 4 | col & 15;
+                if seen[32 + at as usize] == 0 { cheese = at; }
+                tries -= 1;
+            }
+        }
+        // Both see the same board, and answer before either one moves.
+        let mut to = [0u8; 2];
+        let mut me = 0;
+        while me < 2 {
+            let (at, way) = (s[me].at(), s[me].way);
+            let mut t = 0u8;
+            while t < 3 {
+                let cell = at.wrapping_add(STEP[(way + t + 3) as usize & 3]);
+                let free = seen[32 + cell as usize] == 0;
+                seen[t as usize] = free as u8;
+                seen[3 + t as usize] = if free && cheese != 0 { apart(cell, cheese) } else { 255 };
+                let mut open = 0u8;
+                if free {
+                    let mut w = 0;
+                    while w < 4 {
+                        open += (seen[32 + cell.wrapping_add(STEP[w]) as usize] == 0) as u8;
+                        w += 1;
+                    }
+                }
+                seen[6 + t as usize] = open;
+                t += 1;
+            }
+            let foe = &s[1 - me];
+            seen[9] = at;
+            seen[10] = way;
+            seen[11] = s[me].long;
+            seen[12] = foe.at();
+            seen[13] = foe.way;
+            seen[14] = foe.long;
+            seen[15] = cheese;
+            seen[16] = wall;
+            seen[17] = turn as u8;
+            seen[18] = if wall < 5 { (next - turn) as u8 } else { 255 };
+            seen[19] = me as u8 + 1;
+            let turned = think(&mut s[me], &seen);
+            s[me].way = (way + turned + 3) & 3;
+            to[me] = at.wrapping_add(STEP[s[me].way as usize & 3]);
+            me += 1;
+        }
+        // First the tails move away, then the heads arrive.
+        me = 0;
+        while me < 2 {
+            let eats = cheese != 0 && to[me] == cheese;
+            let mut less = 1;
+            if eats {
+                s[me].ate += 1;
+                s[me].since = 0;
+                if s[me].long < LONGEST { less = 0; }
+            } else {
+                s[me].since += 1;
+                if s[me].since as u32 == HUNGRY {
+                    s[me].since = 0;
+                    if s[me].long > 2 { less = 2; }
+                }
+            }
+            while less != 0 {
+                let cell = 32 + s[me].tail() as usize;
+                if seen[cell] != WALL { seen[cell] = 0; }
+                s[me].long -= 1;
+                less -= 1;
+            }
+            me += 1;
+        }
+        let out = [seen[32 + to[0] as usize] != 0, seen[32 + to[1] as usize] != 0];
+        me = 0;
+        while me < 2 {
+            if !out[me] {
+                s[me].head = (s[me].head + 1) & 63;
+                s[me].long += 1;
+                let h = s[me].head as usize & 63;
+                s[me].body[h] = to[me];
+                seen[32 + to[me] as usize] = me as u8 + 1;
+                if to[me] == cheese { cheese = 0; }
+            }
+            me += 1;
+        }
+        turn += 1;
+        if out[0] != out[1] { break out[0] as u8; }
+        if out[0] || turn == TURNS {
+            // Both crashed, or time is up: the longer one wins.
+            break if s[0].long > s[1].long { 0 } else if s[1].long > s[0].long { 1 } else { 2 };
+        }
+    };
+    End { winner, turns: turn, long: [s[0].long, s[1].long] }
+}

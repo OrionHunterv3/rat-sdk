@@ -1,0 +1,15 @@
+name = "snakepit"
+defaultTargets = ["Safe", "emit"]
+
+[[lean_lib]]
+name = "Machine"
+
+[[lean_lib]]
+name = "Snake"
+
+[[lean_lib]]
+name = "Safe"
+
+[[lean_exe]]
+name = "emit"
+root = "Emit"
