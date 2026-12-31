@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everything we’ve built with rat-sdk</title>
+<meta name="description" content="Every game, tool, program, proof and guide from rat-sdk on one page, with the numbers and a place to start.">
+<meta property="og:title" content="Everything we’ve built with rat-sdk">
+<meta property="og:description" content="Every game, tool, program and guide on one page, and where to start.">
+<meta property="og:url" content="https://ratsdk.fun/status/">
+<meta property="og:image" content="https://ratsdk.fun/status/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="../logo.svg">
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "dark" ? "dark" : "light" } catch { document.documentElement.dataset.theme = "light" }</script>
+{{STYLE}}
+<style>
+@font-face { font-family: Figtree; src: url(../run/lib/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap }
+:root { --main: #d5330d } :root[data-theme=dark] { --main: #f0664f }
+body { font-family: Figtree, system-ui, sans-serif } nav, main { max-width: 1160px } main { padding-top: 48px }
+h1 { max-width: 15ch; margin: 0; color: var(--strong); font-size: clamp(40px, 5.6vw, 70px); line-height: 1; letter-spacing: -.045em; font-weight: 750; text-wrap: balance }
+.hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: center } .wall { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; transform: rotate(-5deg) } .wall img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; object-fit: cover; border: 1px solid var(--line); border-radius: 12px } .wall img:nth-child(even) { transform: translateY(26px) }
+.lead { max-width: 600px; margin: 20px 0 26px; font-size: 19px; text-wrap: pretty }
+.go { display: flex; flex-wrap: wrap; gap: 10px } .go a, .sort button { padding: 11px 20px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--strong); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer } .go a:hover, .sort button:hover { border-color: var(--soft) } .go .main { border-color: #d5330d; background: #d5330d; color: #fff }
+section { margin-top: 84px; scroll-margin-top: 20px } h2 { margin: 0 0 8px; color: var(--strong); font-size: clamp(28px, 3.6vw, 40px); line-height: 1.08; letter-spacing: -.035em; font-weight: 700 } section > p { max-width: 640px; margin: 0 0 24px; font-size: 17px; text-wrap: pretty }
+.fr { border: 1px solid var(--line); border-radius: 20px }
+.numbers { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; margin-top: 52px } .views { padding: 26px 28px 20px } .views b, .tile b { display: block; color: var(--strong); font-weight: 700; letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums } .views > b { font-size: clamp(56px, 7.4vw, 88px) } .views p { margin: 8px 0 0 }
+.bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; align-items: end; height: 184px; margin-top: 22px } .bars div { display: flex; flex-direction: column; justify-content: end; align-items: center; height: 100%; font-size: 14px } .bars b { margin-bottom: 6px; font-size: 15px; font-weight: 650; letter-spacing: 0 } .bars i { width: 100%; max-width: 92px; min-height: 3px; border-radius: 6px 6px 0 0; background: #d5330d } .bars span { width: 100%; padding-top: 8px; border-top: 1px solid var(--line); color: var(--soft); text-align: center }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 14px } .tile { display: flex; flex-direction: column; justify-content: center; padding: 18px 20px; color: var(--text); font-size: 15px; line-height: 1.35; text-decoration: none } .tile b { margin-bottom: 7px; font-size: 36px } a.tile:hover, .card:hover, .way:hover { border-color: var(--soft) }
+.small { margin: 12px 0 0; color: var(--soft); font-size: 14px }
+.why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px 32px } .why h3 { margin: 0 0 5px; color: var(--strong); font-size: 19px; letter-spacing: -.015em; font-weight: 650 } .why p { margin: 0 }
+.term { margin: 0 0 34px; padding: 20px 24px; border-radius: 16px; background: #12151b; color: #e8ebf0; font: 15px/1.75 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto } .term i { color: #8f98a6; font-style: normal }
+.ways { display: grid; gap: 10px } .way { display: grid; grid-template-columns: 260px 1fr auto; align-items: center; gap: 20px; padding: 17px 22px; color: var(--text); text-decoration: none } .way b { color: var(--strong); font-size: 18px; font-weight: 650 } .way em { color: var(--main); font-style: normal; font-weight: 650; white-space: nowrap }
+.sort { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px } .sort button { padding: 7px 16px; border-radius: 99px; font-size: 15px } .sort [aria-pressed=true] { border-color: var(--strong); background: var(--strong); color: var(--back) }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px } .card { display: flex; flex-direction: column; overflow: hidden; color: var(--text); text-decoration: none } .card[hidden] { display: none } .card img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; border-bottom: 1px solid var(--line); object-fit: cover } .card div { padding: 16px 18px 18px } .card h3 { margin: 0 0 4px; color: var(--strong); font-size: 19px; letter-spacing: -.02em; font-weight: 650 } .card p { margin: 0; font-size: 15.5px; line-height: 1.45 } .card small { display: block; margin-top: 9px; color: var(--soft); font-size: 13.5px }
+.lists { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px 32px } .lists h3 { margin: 0 0 6px; color: var(--strong); font-size: 19px; font-weight: 650 } .lists ul { margin: 0; padding: 0; list-style: none } .lists li { margin: 0; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.4 } .lists a { color: var(--strong); font-weight: 600 } .lists li span { display: block }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 48px } .two .lists { display: block } main > .foot { margin: 84px 0 60px; color: var(--soft); font-size: 14px }
+@media (max-width: 900px) { .hero { grid-template-columns: 1fr } .wall { display: none } .numbers, .two { grid-template-columns: 1fr } .why, .cards, .lists { grid-template-columns: 1fr 1fr } .way { grid-template-columns: 1fr auto } .way span { grid-row: 2; grid-column: 1 / -1; margin-top: -14px } }
+@media (max-width: 600px) { main { padding-top: 30px } section { margin-top: 62px } .why, .cards, .lists { grid-template-columns: 1fr } .views { padding: 20px 18px 16px } .bars { gap: 8px; height: 160px } .tile { padding: 15px 16px } .tile b { font-size: 30px } .way { grid-template-columns: 1fr; gap: 4px } .way span { grid-row: auto; margin: 0 } }
+</style>
+</head>
+<body>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="28" height="28">rat-sdk</a>
+<a href="../learn/">learn</a>
+<a href="../pit/">the pit</a>
+<a href="https://github.com/fwmu/rat-sdk">github</a>
+<a href="https://x.com/ratsdk">x</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<div class="hero"><div>
+<h1>Everything we’ve built with rat-sdk.</h1>
+<p class="lead">rat-sdk is a library for writing Solana programs in Rattle, a language that can prove your code keeps its promises. It’s {{AGE}} days old. Here’s all of it.</p>
+<div class="go"><a class="main" href="../learn/">Start from zero</a><a href="#built">See everything</a><a href="https://github.com/fwmu/rat-sdk">Get the code</a></div>
+</div><div class="wall" aria-hidden="true"><img src="learn.jpg" alt=""><img src="pit.jpg" alt=""><img src="bounty.jpg" alt=""><img src="piggy.jpg" alt=""><img src="run.jpg" alt=""><img src="gameboy.jpg" alt=""></div></div>
+
+<div class="numbers">
+<div class="views fr"><b>{{VIEWS}}</b><p>views on X in the last 7 days</p><div class="bars" role="img" aria-label="Views on X: {{BARS_SAY}}">{{BARS}}</div></div>
+<div class="tiles">
+<a class="tile fr" href="https://x.com/ratsdk"><b>{{FOLLOWERS}}</b>people follow @ratsdk</a>
+<a class="tile fr" href="https://www.npmjs.com/package/rat-sdk"><b id="npm">{{NPM}}</b>npm downloads</a>
+<a class="tile fr" href="https://github.com/fwmu/rat-sdk/issues?q=is%3Aissue"><b>{{REPORTS}}</b>bug reports, from {{REPORTERS}} people</a>
+<a class="tile fr" href="#merged"><b>{{MERGED}}</b>changes merged into other people’s projects</a>
+<a class="tile fr" href="../pit/"><b id="fights">–</b>fights in the pit</a>
+<a class="tile fr" href="../bounty/"><b id="tries">–</b><span id="tries-is">transactions on the $500 bounty</span></a>
+</div>
+</div>
+<p class="small">X, followers and bug reports are from {{DATE}}. npm, the pit and the vault are live. npm’s count includes robots that copy every package.</p>
+
+<section id="start">
+<h2>Made for your first program</h2>
+<p>You don’t need to know Solana, or Rattle. These three lines give you a program that works.</p>
+<pre class="term">npx rat-sdk new my-program      <i># a small bank for SOL, with its tests and first proof</i>
+cd my-program &amp;&amp; npm install
+npm test                        <i># builds it, and runs its tests</i></pre>
+<div class="why">
+<div><h3>It starts working</h3><p>You begin with a whole program that runs, and change it one piece at a time.</p></div>
+<div><h3>It tells you when you’re wrong</h3><p>Write what must always be true, like “never more than the limit”. Rattle checks every possible input and refuses the code if it can be false.</p></div>
+<div><h3>The usual mistakes are blocked</h3><p>A wrong owner, a missing account or the same account twice is refused before your code runs.</p></div>
+<div><h3>You can skip the hard parts</h3><p>Pick a daily limit, a second signer, a time lock or an heir. <a href="../parts/">One command</a> writes the whole program.</p></div>
+<div><h3>Trying it is free</h3><p><code>npm run deploy</code> puts it on Solana’s test network, with no SOL and no wallet, when there’s room.</p></div>
+<div><h3>It stays small</h3><p>The same vault is 1,872 bytes here and 118,120 in Anchor. A smaller program locks up less SOL.</p></div>
+</div>
+</section>
+
+<section id="you">
+<h2>Where should you start?</h2>
+<p>Pick the line that sounds like you.</p>
+<div class="ways">
+<a class="way fr" href="../pit/"><b>I’ve never coded</b><span>Build a snake from blocks and watch it fight on Solana.</span><em>Open the pit</em></a>
+<a class="way fr" href="../learn/"><b>I can code a little</b><span>Your first Solana program, one step at a time.</span><em>Read the guide</em></a>
+<a class="way fr" href="../learn/agent.md"><b>I code with an AI agent</b><span>Give it this page and tell it what you want.</span><em>Open the page</em></a>
+<a class="way fr" href="../port/"><b>I have an Anchor program</b><span>Paste it, and get a start on moving it over.</span><em>Paste it</em></a>
+<a class="way fr" href="../race/"><b>I write Pinocchio or assembly</b><span>See the compute and the bytes next to yours, then read the proofs.</span><em>See the race</em></a>
+<a class="way fr" href="../bounty/"><b>I break things</b><span>Get the SOL out of our vault by 28 February 2027 and win $500.</span><em>Try it</em></a>
+</div>
+</section>
+
+<section id="built">
+<h2>Everything you can open</h2>
+<p>All of it runs in your browser, and all the code is public.</p>
+<div class="sort" id="pick" hidden><button type="button" data-k="" aria-pressed="true">All</button><button type="button" data-k="play" aria-pressed="false">Play</button><button type="button" data-k="check" aria-pressed="false">Check a program</button><button type="button" data-k="build" aria-pressed="false">Build</button></div>
+<div class="cards">{{CARDS}}</div>
+</section>
+
+<section id="code">
+<h2>All the code and docs</h2>
+<p>Open source, under Apache 2.0. Read it, copy it, change it.</p>
+<div class="lists">
+<div><h3>Docs</h3><ul>
+<li><a href="../learn/">Beginner’s guide</a><span>From nothing to a program with a proof</span></li>
+<li><a href="{{GIT}}/README.md">README</a><span>The library on one page</span></li>
+<li><a href="{{GIT}}/docs/commands.md">Commands</a><span><code>new</code>, <code>add</code>, <code>twin</code>, <code>client</code></span></li>
+<li><a href="{{GIT}}/docs/proofs.md">Proofs</a><span>What each one says, and what it doesn’t</span></li>
+<li><a href="{{GIT}}/docs/benchmarks.md">Benchmarks</a><span>Measured again on every push</span></li>
+<li><a href="{{GIT}}/docs/building.md">Building and deploying</a><span>How to run everything yourself</span></li>
+<li><a href="{{GIT}}/CHANGELOG.md">Changelog</a><span>What changed, and who found it</span></li>
+</ul></div>
+<div><h3>Programs to read</h3><ul>
+<li><a href="{{TREE}}/vault-rat">SOL vault</a><span>Its finished bytes are proven, all 163 instructions</span></li>
+<li><a href="{{TREE}}/escrow">Escrow</a><span>Two people swap without trusting each other</span></li>
+<li><a href="{{TREE}}/staking">Staking</a><span>Lock SOL, earn a reward, in 160 lines</span></li>
+<li><a href="{{TREE}}/launchpad">Bonding curve</a><span>The math behind a launch, with its prices proven</span></li>
+<li><a href="{{TREE}}/amm">Swap pool</a><span>Trades one coin for another</span></li>
+<li><a href="{{TREE}}/run">Rat Run</a> and <a href="{{TREE}}/duel">the pit</a><span>Two games that Solana referees</span></li>
+<li><a href="{{TREE}}/ports">Moved from Anchor</a><span>Same clients and accounts, far fewer bytes</span></li>
+</ul></div>
+<div><h3>Packages and tools</h3><ul>
+<li><a href="https://www.npmjs.com/package/rat-sdk">rat-sdk on npm</a><span>The command line</span></li>
+<li><a href="https://crates.io/crates/rat-sdk">rat-sdk on crates.io</a><span>The library</span></li>
+<li><a href="{{TREE}}/rat-build">rat-build</a><span>Builds Rattle files for Solana</span></li>
+<li><a href="{{TREE}}/rat-check">rat-check</a><span>Finds programs that use too much stack</span></li>
+<li><a href="https://github.com/fwmu/gameboy-signer">Game Boy signer</a><span>The code and the ROM</span></li>
+<li><a href="https://hopsol.app">hopSOL</a><span>Liquid staking on mainnet, built with rat-sdk. <a href="https://github.com/hopsol-labs/hopsol">Its code</a></span></li>
+<li><a href="../programs/">Built programs</a><span>To download, with checksums</span></li>
+</ul></div>
+</div>
+</section>
+
+<section class="two">
+<div id="merged"><h2>Merged elsewhere</h2><div class="lists"><ul>
+<li><a href="https://github.com/nightloom-dev/ledge/pull/1">Ledge</a>, <a href="https://github.com/nightloom-dev/ledge/pull/2">twice</a><span>A Solana coin pusher, now cheaper to run</span></li>
+<li><a href="https://github.com/chals1029/ChalzDock/pull/6">ChalzDock</a><span>Tiny math results no longer show as 0</span></li>
+<li><a href="https://github.com/ArthurSteijn/rust-sql-extractor/pull/1">rust-sql-extractor</a><span>No more crash on infinite dates</span></li>
+<li><a href="https://github.com/querygraph/den/pull/3">den</a><span>Our launch curve, as a package</span></li>
+<li><a href="https://github.com/lahavi/awesome-rattle/pull/56">awesome-rattle</a> and <a href="https://github.com/rattle-community/rattle-lang.org/pull/20">rattle-lang.org</a><span>rat-sdk is on both lists</span></li>
+</ul></div></div>
+<div id="next"><h2>Still to do</h2><div class="lists"><ul>
+<li><b>An outside audit</b><span>Nobody has done one yet, so don’t keep savings in these programs.</span></li>
+<li><b>Proofs of whole programs</b><span>Today that’s only the SOL vault. Everywhere else, the rules are proven and the rest is tested.</span></li>
+<li><b>rat-sdk 0.4.0</b><span>Any number of accounts, and lists. It’s on GitHub, and not on crates.io yet.</span></li>
+<li><b>More Anchor programs</b><span>Want yours moved? <a href="https://github.com/fwmu/rat-sdk/issues">Open an issue</a> with a link.</span></li>
+</ul></div></div>
+</section>
+<p class="foot">Found a mistake on this page? <a href="https://github.com/fwmu/rat-sdk/issues">Tell us</a>.</p>
+</main>
+<script src="../theme.js"></script>
+<script type="module" src="page.js"></script>
+</body>
+</html>

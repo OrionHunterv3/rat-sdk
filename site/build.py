@@ -271,6 +271,37 @@ for file in ["page.js", "scene.js", "model.js", "compile.js", "config.json"]:
     shutil.copy(here / "pit" / file, out / "pit" / file)
 shutil.copy(here / "pit-card.png", out / "pit" / "card.png")
 
+# Everything in one place, with the numbers of the day in status.json
+status, facts = (here / "status.html").read_text(), json.loads((here / "status.json").read_text())
+CARDS = [
+    ("play", "pit", "The Pit", "Write a snake in TypeScript, Python or Rust, or build it from blocks. It fights ours on Solana.", "Devnet, free"),
+    ("play", "run", "Rat Run", "A running game where you can’t fake your score. Solana replays every move.", "Mainnet and devnet"),
+    ("play", "allowance", "Rob this AI agent", "Its real key is public, and the program still guards its money.", "Mainnet, with a prize"),
+    ("play", "bounty", "Break the vault, win $500", "1,872 bytes, and all the code is public. The first one in gets paid.", "Devnet, until 28 February 2027"),
+    ("play", "piggy", "Piggy bank", "Pick its rules in plain English, then let the thieves in.", "No wallet, no code"),
+    ("play", "gameboy", "Game Boy signer", "Send SOL from a Game Boy Color. Its transaction reader is written in Lean.", "In your browser, or download the ROM"),
+    ("check", "fat", "How fat is your program?", "Paste the address of any Solana program, and a rat weighs it.", "Any program on mainnet"),
+    ("check", "hungry", "How hungry is it?", "See how much compute a program eats.", "Any program on mainnet"),
+    ("check", "race", "The race", "The same program in six languages, attacked the same way.", "Real measurements"),
+    ("build", "learn", "Your first Solana program", "A guide for beginners, from nothing to a program with a proof.", "Start here"),
+    ("build", "parts", "Pick your rules", "A daily limit, a second signer, a time lock or an heir. One command writes it all.", "Proven rules"),
+    ("build", "port", "Move an Anchor program", "Paste your code and get a start in rat-sdk.", "Stays in your browser"),
+    ("build", "twin", "Did the rewrite change anything?", "Run your tests on two builds at once, and see the first difference.", "One command"),
+    ("build", "hopsol", "hopSOL", "Liquid staking that hops between pools. A real product, built with rat-sdk.", "Mainnet, no outside audit yet"),
+    ("build", "programs", "Built programs", "Download the finished programs, built in public from the source.", "With checksums"),
+]
+(out / "status").mkdir()
+cards = "\n".join(f'<a class="card fr" data-k="{k}" href="{"https://hopsol.app" if to == "hopsol" else f"../{to}/"}"><img src="{to}.jpg" alt="" width="640" height="360" loading="lazy"><div><h3>{title}</h3><p>{say}</p><small>{where}</small></div></a>' for k, to, title, say, where in CARDS)
+days = [(d, n) for d, n in facts["views"]["days"] if n]; top = max(n for _, n in days); short = lambda n: f"{n / 1000:.1f}K" if n >= 1000 else str(n); day = datetime.date.fromisoformat(facts["date"])
+for key, value in {"STYLE": style, "CARDS": cards, "AGE": str((day - datetime.date.fromisoformat(facts["start"])).days + 1), "VIEWS": short(facts["views"]["total"]), "BARS": "".join(f'<div><b>{short(n)}</b><i style="height:{n / top * 70:.1f}%"></i><span>{d}</span></div>' for d, n in days), "BARS_SAY": ", ".join(f"{d} {n:,}" for d, n in days),
+                   "FOLLOWERS": str(facts["followers"]), "NPM": f'{facts["npm"]:,}', "REPORTS": str(facts["reports"]), "REPORTERS": str(facts["reporters"]), "MERGED": str(facts["merged"]), "DATE": f"{day.day} {day:%B %Y}", "GIT": "https://github.com/fwmu/rat-sdk/blob/main", "TREE": "https://github.com/fwmu/rat-sdk/tree/main"}.items():
+    status = status.replace("{{" + key + "}}", value)
+assert "{{" not in status
+(out / "status" / "index.html").write_text(status)
+shutil.copy(here / "status" / "page.js", out / "status" / "page.js")
+for picture in [f"{c[1]}.jpg" for c in CARDS] + ["card.png"]:
+    shutil.copy(here / "status" / picture, out / "status" / picture)
+
 # How hopSOL was moved, and the command that checked it.
 (out / "twin").mkdir()
 (out / "twin" / "index.html").write_text((here / "twin.html").read_text().replace("{{STYLE}}", style))

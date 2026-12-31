@@ -8,7 +8,7 @@
 
 [![check](https://github.com/fwmu/rat-sdk/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/fwmu/rat-sdk/actions/workflows/check.yml) [![crates.io](https://img.shields.io/crates/v/rat-sdk?color=e8432e&label=crates.io)](https://crates.io/crates/rat-sdk) [![npm](https://img.shields.io/npm/v/rat-sdk?color=e8432e&label=npm)](https://www.npmjs.com/package/rat-sdk) [![license](https://img.shields.io/badge/license-Apache--2.0-555)](LICENSE)
 
-[Website](https://ratsdk.fun) · [Beginner's guide](https://ratsdk.fun/learn/) · [Proofs](docs/proofs.md) · [Benchmarks](docs/benchmarks.md) · [Changelog](CHANGELOG.md)
+[Website](https://ratsdk.fun) · [Beginner's guide](https://ratsdk.fun/learn/) · [Everything we've built](https://ratsdk.fun/status/) · [Proofs](docs/proofs.md) · [Benchmarks](docs/benchmarks.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
