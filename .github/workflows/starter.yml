@@ -2,7 +2,7 @@
 name: starter
 on:
   push:
-    paths: [starter/**, .github/workflows/starter.yml]
+    paths: [starter/**, learn/**, .github/workflows/starter.yml]
 permissions:
   contents: read
 jobs:
@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [vault, blank]
+        kind: [vault, blank, jar]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     defaults:
@@ -22,7 +22,9 @@ jobs:
           persist-credentials: false
       - run: |
           starter/copy.sh
-          cd /tmp && node "$GITHUB_WORKSPACE/starter/npm/new.js" new hello ${{ matrix.kind == 'blank' && '--blank' || '' }}
+          cd /tmp && node "$GITHUB_WORKSPACE/starter/npm/new.js" new hello ${{ matrix.kind != 'vault' && '--blank' || '' }}
+          # The program that ratsdk.fun/learn builds.
+          [ ${{ matrix.kind }} != jar ] || cp -r "$GITHUB_WORKSPACE/learn/jar/." hello/
       - name: The first proof, with nothing kept from before
         run: |
           cd /tmp/hello && start=$SECONDS
@@ -40,6 +42,12 @@ jobs:
           broken 's/if !signed/if false/'
           if [ ${{ matrix.kind }} = vault ]; then
             broken 's/if !is_owner/if false/'
+            broken 's/if amount > balance/if amount >= balance/'
+            broken 's/Ok(balance - amount)/Ok(balance)/'
+          elif [ ${{ matrix.kind }} = jar ]; then
+            broken 's/if !is_owner/if false/'
+            broken 's/if now < opens/if false/'
+            broken 's/if now < opens/if now <= opens/'
             broken 's/if amount > balance/if amount >= balance/'
             broken 's/Ok(balance - amount)/Ok(balance)/'
           else

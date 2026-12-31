@@ -152,6 +152,11 @@ jobs:
             (cd hello-$kind && npm install --no-audit --no-fund && npm test)
           done
           PROGRAM=hello-vault node --test starter/twin.test.js
+      - name: The program from ratsdk.fun/learn works
+        run: |
+          node starter/npm/new.js new jar --blank && cp -r learn/jar/. jar/ && sed -i 's/my_program/jar/' jar/test.js
+          printf '[patch.crates-io]\nrat-sdk = { path = "../sdk" }\nrat-build = { path = "../rat-build" }\n' >> jar/Cargo.toml
+          cd jar && npm install --no-audit --no-fund && npm test
       - name: Keep the programs, for the website
         run: |
           mkdir bench/programs
@@ -284,6 +289,7 @@ jobs:
           for n in counter transfer-sol pda-rent-payer program-derived-addresses; do copy port_${n//-/_} ports/$n/src; done
           copy starter starter/template/src
           copy starter_blank starter/blank/src
+          copy learn_jar learn/jar/src
           cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 //programs/...
       - name: Prove the rules
         run: cd proofs && bazel build --disk_cache ~/bazel-disk --color=no --curses=no --show_progress_rate_limit=30 --keep_going //rules //walk //checks //curve //swap //staking //extensions //escrow //piggy
