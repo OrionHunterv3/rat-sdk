@@ -16,6 +16,6 @@ There are 100 CHEESE on Solana devnet, and every one of them is locked in our [e
 
 **What counts:** a bug in the program or in rat-sdk. We hold the key that can cancel the offer or replace the program, and we won't use either one before the end. Stealing that key, tricking anyone or attacking devnet itself doesn't count.
 
-**Where to start:** [what is proven](README.md#what-is-proven), and more usefully what isn't, then the [26 attacks](bench/src/escrow.rs) that already failed. [`cheese.js`](bench/client/cheese.js) is the script that set this up, and `npx rat-sdk client escrow/src/lib.rt escrow.ts` writes a TypeScript client for the calls.
+**Where to start:** [what is proven](docs/proofs.md#what-is-proven), and more usefully what isn't, then the [26 attacks](bench/src/escrow.rs) that already failed. [`cheese.js`](bench/client/cheese.js) is the script that set this up, and `npx rat-sdk client escrow/src/lib.rt escrow.ts` writes a TypeScript client for the calls.
 
 Found something that doesn't get the cheese but still looks wrong? Open an issue for that too. We'll credit you.
