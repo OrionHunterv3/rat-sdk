@@ -273,11 +273,12 @@ shutil.copy(here / "pit-card.png", out / "pit" / "card.png")
 
 # The launchpad and the lottery, with play money
 shutil.copytree(here / "play", out / "play", ignore=shutil.ignore_patterns("*.html"))
-for page_name, bytes_ in {"launch": 15840, "lottery": 8544}.items():  # what is on devnet
+for page_name, bytes_ in {"launch": 15840, "lottery": 8544, "quantum": 4064}.items():  # what is on devnet
     shutil.copytree(here / page_name, out / page_name)
     (out / page_name / "index.html").write_text((here / f"{page_name}.html").read_text().replace("{{STYLE}}", style).replace("{{PLAY}}", (here / "play" / "style.html").read_text()).replace("{{BYTES}}", f"{bytes_:,}"))
 
 # The launchpad is a site of its own, launch.ratsdk.fun, on another Pages project. The old address leads there.
+shutil.copytree(out / "launch" / "lib", out / "launch-type")
 own = here / "out-launch"
 shutil.rmtree(own, ignore_errors=True)
 shutil.move(out / "launch", own)
@@ -298,6 +299,7 @@ for file in [own / "index.html", *own.glob("*.js")]:  # these moved up a folder
 status, facts = (here / "status.html").read_text(), json.loads((here / "status.json").read_text())
 ELSEWHERE = {"hopsol": "https://hopsol.app", "launch": "https://launch.ratsdk.fun/"}
 CARDS = [
+    ("play", "quantum", "The quantum vault", "It opens with hashes and not with an ordinary key. Try to steal from it.", "Devnet, free"),
     ("play", "launch", "Launch", "Make a play coin, then buy it and sell it on a real curve that turns into a pool.", "Devnet, free"),
     ("play", "lottery", "The lottery", "It runs by itself: nobody holds the pot, and anyone can check the winner.", "Devnet, free"),
     ("play", "pit", "The Pit", "Write a snake in TypeScript, Python or Rust, or build it from blocks. It fights ours on Solana.", "Devnet, free"),

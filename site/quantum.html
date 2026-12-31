@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Solana vault for after quantum</title>
+<meta name="description" content="A vault for SOL that opens with hashes and not with an ordinary key. Try it, and try to steal from it, on Solana’s test network.">
+<meta property="og:title" content="A Solana vault for after quantum">
+<meta property="og:description" content="It opens with hashes and not with an ordinary key. Try to steal from it.">
+<meta property="og:url" content="https://ratsdk.fun/quantum/">
+<meta property="og:image" content="https://ratsdk.fun/quantum/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@ratsdk">
+<meta name="theme-color" content="#ffffff">
+<link rel="canonical" href="https://ratsdk.fun/quantum/">
+<link rel="icon" href="../logo.svg">
+<link rel="preload" href="../launch-type/serif.ttf" as="font" type="font/ttf" crossorigin>
+<script>document.documentElement.classList.add("js"); try { document.documentElement.dataset.theme = localStorage.getItem("theme") === "dark" ? "dark" : "light" } catch { document.documentElement.dataset.theme = "light" }</script>
+{{STYLE}}
+<style>
+@font-face { font-family: Figtree; src: url(../run/lib/figtree.woff2) format("woff2"); font-weight: 300 900; font-display: swap }
+@font-face { font-family: Instrument; src: url(../launch-type/serif.ttf); font-display: swap } @font-face { font-family: Instrument; src: url(../launch-type/serif-italic.ttf); font-style: italic; font-display: swap }
+:root { --ground: #faf7f5; --card: #fff; --sunk: #f5f0ed; --ink: #17110f; --main: #17110f; --on: #fff; --good: #0a7f56; --fill: #21b57d; --rat: #e8553a; --bad: #c43d22; --gold: #d99b1c; --lift: 0 1px 2px #0e15120a, 0 10px 30px #0e151210; --lift2: 0 2px 4px #0e15120d, 0 20px 46px #0e15121c; --sheet: 56% }
+:root:not([data-theme=light]) { --back: #0b0a0a; --ground: #0b0a0a; --card: #171514; --sunk: #221f1d; --ink: #f3f5f4; --main: #f3f5f4; --on: #0a0c0b; --good: #46cf9a; --fill: #21b57d; --bad: #ff7a5c; --line: #2d2927; --text: #b5aeaa; --soft: #948c88; --strong: #f3f5f4; --lift: 0 1px 0 #ffffff0d inset; --lift2: 0 1px 0 #ffffff14 inset, 0 20px 50px #0009; --sheet: 30% }
+body { background: var(--ground); font-family: Figtree, system-ui, sans-serif } nav, main { max-width: 1200px }
+header { position: relative; z-index: 3; border: 0 } nav { height: 76px; gap: 10px } nav .home { gap: 11px; font-size: 19px; font-weight: 700; letter-spacing: -.02em } nav .home span { color: var(--soft); font-weight: 500 } nav > a:not(.home) { padding: 0 12px; font-size: 15px; font-weight: 550 } #lamp { margin: 0 4px }
+main { position: relative; padding-top: 26px; padding-bottom: 80px }
+.wash { position: absolute; inset: 0 0 auto; height: 620px; overflow: hidden; pointer-events: none; background: radial-gradient(640px 430px at 10% 2%, #ffb9a3, transparent 72%), radial-gradient(760px 460px at 48% -10%, #ffe0d3, transparent 74%), radial-gradient(660px 430px at 90% 4%, #ffd2a8, transparent 72%); mask-image: linear-gradient(#000 45%, transparent) } .wash::after { content: ""; position: absolute; inset: 0; background: radial-gradient(#0e151226 .8px, transparent 1.1px) 0 0 / 15px 15px; opacity: .45; mask-image: radial-gradient(closest-side, #000, transparent) }
+:root:not([data-theme=light]) .wash { opacity: .13 }
+h1, .serif { font-family: Instrument, Georgia, serif; font-weight: 400; color: var(--ink) } h1 { margin: 0; font-size: clamp(54px, 8.2vw, 104px); line-height: .92; letter-spacing: -.028em; text-align: center; text-wrap: balance }
+.sub { margin: 18px auto 24px; max-width: 520px; font-size: 18px; text-align: center; text-wrap: balance }
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border: 0; border-radius: 12px; background: var(--card); box-shadow: var(--lift); color: var(--ink); font-size: 15px; font-weight: 650; text-decoration: none; white-space: nowrap; transition: transform .16s cubic-bezier(.2, .8, .2, 1), box-shadow .16s, opacity .16s } .b:hover { box-shadow: var(--lift2); transform: translateY(-1px) } .b:active { transform: scale(.975) } .b[disabled] { opacity: .5; cursor: default; transform: none }
+.b.go { background: var(--main); color: var(--on) } .b.xl { padding: 14px 24px; border-radius: 14px; font-size: 17px } .b.wide2 { width: 100%; min-height: 52px; font-size: 17px; border-radius: 14px } .b svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+.cta { display: flex; justify-content: center; align-items: center; gap: 12px } .test { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 auto 18px; font-size: 14px; font-weight: 600; color: var(--ink) } .test i, .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--rat); animation: beat 2.2s infinite } @keyframes beat { 0% { box-shadow: 0 0 0 0 #e8553a66 } 70%, 100% { box-shadow: 0 0 0 8px #e8553a00 } }
+.crumb { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 20px; padding: 0; border: 0; background: none; color: var(--soft); font-size: 15px; font-weight: 600 } .crumb:hover { color: var(--ink) }
+.price { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px } .price small { display: block; font-size: 14px } .price strong { color: var(--ink); font-size: 33px; font-weight: 700; letter-spacing: -.035em; line-height: 1.1; font-variant-numeric: tabular-nums } .price strong span { font-size: 15px; letter-spacing: 0; font-weight: 650 }
+.pay { position: relative; margin-top: 12px; padding: 14px 16px; border-radius: 16px; background: var(--sunk) } .pay + .pay { margin-top: 5px } .pay .r1 { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 550 } .pay .r2 { display: flex; align-items: center; gap: 10px; margin-top: 4px } .pay input, .pay output { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font-size: 35px; font-weight: 700; letter-spacing: -.04em; line-height: 1.25; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis } .pay input::placeholder { color: var(--soft); opacity: .45 } .pay:focus-within { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rat) 55%, transparent) }
+.panel .go { position: relative; margin-top: 12px; overflow: hidden } .go.work::after { content: ""; position: absolute; inset: 0; background: var(--rat); transform-origin: left; animation: pour 5s cubic-bezier(.1, .7, .3, 1) forwards; opacity: .55 } @keyframes pour { from { transform: scaleX(0) } to { transform: scaleX(.94) } } .go.done { background: var(--fill); color: #fff }
+.say { min-height: 20px; margin: 10px 0 0; font-size: 14px; line-height: 1.5; text-align: center } .say.bad { color: var(--bad) } .pct { font-size: 52px; line-height: 1; letter-spacing: -.02em } .kv { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 16px } .kv small { display: block } .kv b { color: var(--ink); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums }
+footer { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 72px; padding-top: 22px; border-top: 1px solid var(--line); font-size: 14px } footer span { margin-right: auto } footer a { color: var(--soft) }
+[hidden] { display: none !important }
+h1 { font-size: clamp(50px, 7.6vw, 96px) } h2 { font-family: Instrument, Georgia, serif; font-weight: 400; font-size: clamp(36px, 4.6vw, 52px); letter-spacing: -.02em; line-height: 1; margin: 84px 0 22px; color: var(--ink) } .test { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 auto 18px; font-size: 14px; font-weight: 600; color: var(--ink) } .test i { width: 8px; height: 8px; border-radius: 50%; background: var(--rat) }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 18px; margin-top: 34px; align-items: stretch } .panel { min-width: 0; padding: 20px; border-radius: 22px; background: var(--card); box-shadow: var(--lift) } .row { display: flex; align-items: center; gap: 10px } .row > :first-child { margin-right: auto } .row small a { color: inherit }
+#bars { display: grid; grid-template-columns: repeat(30, 1fr); gap: 5px; height: 330px; margin: 18px 0 12px } .bar { position: relative; border-radius: 6px; background: var(--sunk); overflow: hidden } .bar i { position: absolute; inset: auto 0 0; height: 0; border-radius: 6px; background: var(--rat); transition: height .9s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * 18ms), background .3s } .bar.count i { background: var(--gold) } #bars[data-now=top] .bar i { background: var(--fill); transition-duration: 1.4s, .3s } #bars[data-now=theft] .bar i { background: #b9aea8 } #bars[data-now=theft] .bar.low i { background: var(--bad) } .bar s { position: absolute; left: 0; right: 0; height: 4px; margin-bottom: -2px; border-radius: 2px; background: var(--ink); opacity: 0; transition: opacity .3s } .bar.want s { opacity: 1 }
+.key { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--soft) } .side { display: flex; flex-direction: column } .side .big { font-size: 40px; font-weight: 700; letter-spacing: -.04em; line-height: 1.1; color: var(--ink); font-variant-numeric: tabular-nums } .side .big small { font-size: 16px; letter-spacing: 0 } .side form, .side .step { margin-top: 14px } .side input[type=text] { width: 100%; font-size: 17px; font-weight: 600; letter-spacing: 0; padding: 4px 0 } .side #amount { font-size: 32px } .side .wide2 { margin-top: 10px } .side .b.wide2:not(.go) { background: var(--sunk); box-shadow: none } #signed { margin: 0 0 4px; color: var(--ink); font-size: 15px; line-height: 1.45 } .say { margin-top: auto; padding-top: 14px } #purse { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; margin-top: 16px; font-size: 14px } #purse .b { padding: 4px 10px; font-size: 13px }
+.how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 44px } .how h3 { margin: 0 0 6px; color: var(--ink); font-size: 19px } .how p { margin: 0; font-size: 16px } .plain { max-width: 720px; font-size: 17px } .plain li { margin: 8px 0 } .code { margin-top: 26px; padding: 20px; border-radius: 16px; background: #17110f; color: #f6ece7; font: 15px/1.6 ui-monospace, Menlo, monospace; overflow-x: auto }
+@media (max-width: 980px) { .stage { grid-template-columns: minmax(0, 1fr) } .how { grid-template-columns: 1fr; gap: 24px } } @media (max-width: 640px) { nav, main { padding-left: 14px; padding-right: 14px } nav .in-page { display: none } main { padding-top: 10px } #bars { height: 150px; gap: 3px; margin: 12px 0 8px } .sub { font-size: 16px; margin: 12px auto 16px } .stage { margin-top: 18px; gap: 10px } h1 { font-size: 44px } .bar, .bar i { border-radius: 3px } .panel { padding: 16px; border-radius: 18px } h2 { margin-top: 60px } footer span { width: 100% } }
+</style>
+</head>
+<body>
+<div class="wash" aria-hidden="true"></div>
+<header><nav>
+<a class="home" href="../"><img src="../logo.svg" alt="" width="32" height="32">rat-sdk</a>
+<a href="https://launch.ratsdk.fun/" class="in-page">Launch</a>
+<a href="../status/" class="in-page">Everything</a>
+<button type="button" id="lamp" role="switch" aria-label="Dark mode"><canvas></canvas></button>
+</nav></header>
+<main>
+<p class="test"><i></i>Free test SOL, on Solana’s test network</p>
+<h1>A Solana vault for <em>after quantum</em></h1>
+<p class="sub">A quantum computer could one day work out an ordinary key. This vault opens with hashes instead.</p>
+<div class="stage">
+<div class="panel"><div class="row"><b id="number">Vault 1</b><small><a id="vault" target="_blank" rel="noopener" style="display:inline-block;max-width:120px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;white-space:nowrap">…</a></small><button type="button" class="b" id="copy" style="padding:5px 10px;font-size:13px;border-radius:9px">Copy</button></div>
+<div id="bars" role="img" aria-label="30 bars, one for each byte that gets signed. They can only go up."></div>
+<div class="key"><span>28 bars sign who gets what</span><span>2 bars count the others</span></div></div>
+<div class="panel side"><small>In the vault</small><div class="big"><span id="has">0</span> <small>SOL</small></div>
+<div class="step" id="step-put"><button type="button" class="b go wide2" id="put">Put in 0.002 SOL</button></div>
+<div class="step" id="step-sign" hidden><div class="pay" style="margin-top:0"><div class="r1"><label for="amount">Send</label><span>SOL</span></div><input id="amount" type="text" inputmode="decimal" autocomplete="off" value="0.001"></div><div class="pay"><div class="r1"><label for="to">To</label></div><input id="to" type="text" autocomplete="off" spellcheck="false" placeholder="Back to my wallet"></div><button type="button" class="b go wide2" id="sign">Sign it</button></div>
+<div class="step" id="step-send" hidden><p id="signed"></p><button type="button" class="b go wide2" id="send">Send it</button><button type="button" class="b wide2" id="steal">Try to steal it</button></div>
+<p class="say" id="say" role="status"></p></div>
+</div>
+<div id="purse"></div>
+<h2>Hashes only go <em>one way</em></h2>
+<div class="how"><div><h3>30 secrets</h3><p>Hash each one 255 times, and hash the results together. That is the vault’s address.</p></div><div><h3>One signature</h3><p>For each byte of your message, show that secret after as many hashes. Solana hashes on, and has to end at the vault.</p></div><div><h3>No way to change it</h3><p>A thief can hash on and raise a bar. That lowers the two that count, and nobody can undo a hash. Rattle proves that rule.</p></div></div>
+<h2>What it <em>doesn’t</em> do</h2>
+<ul class="plain"><li>No quantum computer can break Solana’s keys today. This is for the day that one can.</li><li>It keeps what’s in the vault safe. It doesn’t change the rest of Solana.</li><li>Each vault works once. The rest of the SOL moves to a new one by itself.</li><li>The method is from 1979, and other Solana vaults use it too. Our rule is proven, the hashing around it is tested, and nobody has audited it.</li><li>This vault’s secrets are in this browser. If you clear it, they’re gone.</li></ul>
+<h2>Make <em>your own</em></h2>
+<p class="plain">The program is 4,064 bytes. <a href="https://github.com/fwmu/rat-sdk/tree/main/starter/quantum">All of it is here</a>, with its proof and its tests.</p>
+<footer><span>Experimental. Not audited.</span><a href="https://github.com/fwmu/rat-sdk/tree/main/starter/quantum">The program</a><a href="https://x.com/ratsdk">X</a></footer>
+</main>
+<script src="../theme.js"></script>
+<script type="module" src="page.js"></script>
+</body>
+</html>
